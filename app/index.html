@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#fbf9f2">
+<title>きらり島 ｜ まいにちの ぼうけん</title>
+<link rel="icon" href="assets/shell.svg" type="image/svg+xml">
+<link rel="stylesheet" href="island.css">
+<link rel="stylesheet" href="games.css">
+<link rel="stylesheet" href="records.css">
+</head>
+<body>
+<header class="harbor-head">
+  <div class="harbor-row">
+    <button class="island-brand" type="button" data-go="home" aria-label="きらり島 ホーム">
+      <img src="assets/shell.svg" alt="" width="52" height="52">
+      <span><b>きらり島</b><small>KIRARI ISLAND</small></span>
+    </button>
+    <nav class="island-tabs" aria-label="メインメニュー">
+      <button type="button" data-go="home" class="head-tab selected" aria-current="page"><i data-icon="compass"></i><span>あそぶ</span></button>
+      <button type="button" data-go="book" class="head-tab"><i data-icon="book"></i><span>シールちょう</span></button>
+    </nav>
+    <div class="harbor-tools">
+      <button type="button" id="sound-toggle" class="tool-btn sound-btn" aria-pressed="true" aria-label="音をオフにする"><i data-icon="sound"></i><span>おと</span></button>
+      <button type="button" id="open-parents" class="tool-btn parents-btn"><i data-icon="lock"></i><span>おうちの方</span></button>
+    </div>
+  </div>
+</header>
+<main id="main" tabindex="-1"></main>
+<dialog id="parent-gate" aria-labelledby="gate-heading">
+  <form id="gate-form" class="gate-form">
+    <button type="button" class="gate-x" id="gate-close" aria-label="閉じる"><i data-icon="close"></i></button>
+    <div class="gate-icon"><i data-icon="lock"></i></div>
+    <h2 id="gate-heading">おうちの方へ</h2>
+    <p>学習記録と設定を開くには、<br>かけ算の答えを入力してください。</p>
+    <label id="gate-task" for="gate-input"></label>
+    <input id="gate-input" type="text" inputmode="numeric" autocomplete="off" maxlength="3" required>
+    <p class="gate-error" id="gate-error" role="status"></p>
+    <button type="submit" class="ocean-button">記録と設定を開く</button>
+  </form>
+</dialog>
+<script src="voice.js"></script>
+<script src="props.js"></script>
+<script src="games.js"></script>
+<script src="records.js"></script>
+<script src="island.js"></script>
+</body>
+</html>

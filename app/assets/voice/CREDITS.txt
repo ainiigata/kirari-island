@@ -1,0 +1,8 @@
+きらり島 日本語ナレーション
+
+日本語の案内文をOpen JTalkを使って合成し、速度と音量を調整してMP3に変換しました。
+音声モデル：HTS Voice “Mei” (Normal), MMDAgent Project Team
+Copyright © 2009–2013 Nagoya Institute of Technology, Department of Computer Science
+音声波形のライセンス：Creative Commons Attribution 3.0 Unported (CC BY 3.0)
+https://creativecommons.org/licenses/by/3.0/
+https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-other-than-the-3-d-model-mei/

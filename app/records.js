@@ -6,24 +6,11 @@
   const entryPrefix = prefix + 'outing.';
   const appId = 'kirari-island-records';
   const categories = {
-    kana: 'ひらがな', number: 'かず', shape: 'いろ・かたち', memory: 'ものおぼえ', daily: 'きょうのぼうけん'
+    kana: 'ひらがな', number: 'かず', shape: 'いろ・かたち', memory: 'ものおぼえ',
+    puzzle: 'パズル', search: 'さがしえ', blocks: 'ブロック', daily: 'きょうのぼうけん'
   };
-  const icons = { kana: 'あ', number: '３', shape: '◆', memory: '✿', daily: '⚑' };
-  const stickers = [
-    ['sea-star', 'おほしさまの ヒトデ', '🌟', '#ffedab'],
-    ['sea-shell', 'ももいろの かいがら', '🐚', '#ffe0df'],
-    ['sea-turtle', 'のんびり うみがめ', '🐢', '#deefd3'],
-    ['sea-fish', 'にじいろの おさかな', '🐠', '#fff0b8'],
-    ['sea-dolphin', 'にこにこ いるか', '🐬', '#dceff5'],
-    ['sea-coral', 'うみの おはな', '🪸', '#fbdedc'],
-    ['sea-crab', 'ちょきちょき かに', '🦀', '#ffe0bd'],
-    ['sea-whale', 'しおふき くじら', '🐳', '#dce6f8'],
-    ['sea-octopus', 'くるりん たこ', '🐙', '#f4def0'],
-    ['sea-puffer', 'ぷくぷく ふぐ', '🐡', '#f5e8c7'],
-    ['sea-seal', 'まんまる あざらし', '🦭', '#dcece9'],
-    ['sea-jelly', 'ふわふわ くらげ', '🪼', '#e5e0ff']
-  ].map(([id, name, icon, color]) => ({id, name, icon, color}));
-  const stickerMap = new Map(stickers.map(item => [item.id, item]));
+  const icons = { kana: 'あ', number: '３', shape: '◆', memory: '✿', puzzle: '◩', search: '◎', blocks: '▦', daily: '⚑' };
+  const species = new Map(window.KirariOcean.catalog.map(item => [item.id, item]));
   const defaultSettings = { age: 3, sound: true, motion: true };
   const memory = new Map();
   let storageWarning = '';
@@ -70,12 +57,25 @@
   function validAnswer(item) {
     return item && validCategory(item.category) && typeof item.firstTry === 'boolean' && ['skill','question','answer'].every(key => typeof item[key] === 'string' && item[key].length <= 300);
   }
-  function validEntry(item) {
-    return item && validId(item.id) && validDay(item.day) && validStamp(item.started) && validCategory(item.category) && validAge(item.age) && Array.isArray(item.answers) && item.answers.length <= 3 && item.answers.every(validAnswer) && ((item.finished === null && item.sticker === null) || (item.answers.length === 3 && validStamp(item.finished) && item.finished >= item.started && stickerMap.has(item.sticker)));
+  // Version 1 stored one sticker on each completed outing. Its ID names the same sea creature.
+  function decodeEntry(item, version) {
+    if (!item || !validId(item.id) || !validDay(item.day) || !validStamp(item.started) ||
+        !validCategory(item.category) || !validAge(item.age) || !Array.isArray(item.answers) ||
+        item.answers.length > 3 || !item.answers.every(validAnswer)) return null;
+    const legacy = version === 1 || (version === undefined && !own(item, 'speciesId'));
+    const speciesId = legacy ? item.sticker : item.speciesId;
+    if (item.finished === null) {
+      if (speciesId !== null) return null;
+    } else if (!validStamp(item.finished) || item.finished < item.started || item.answers.length !== 3 || !species.has(speciesId)) {
+      return null;
+    }
+    return {id:item.id, day:item.day, started:item.started, category:item.category, age:item.age,
+      answers:item.answers.map(a => ({category:a.category, skill:a.skill, firstTry:a.firstTry, question:a.question, answer:a.answer})),
+      finished:item.finished, speciesId};
   }
   function entryById(id) {
     if (!validId(id)) return null;
-    try { const item = JSON.parse(read(entryPrefix + id)); return validEntry(item) && item.id === id ? item : null; }
+    try { const item = decodeEntry(JSON.parse(read(entryPrefix + id))); return item?.id === id ? item : null; }
     catch { return null; }
   }
   const saveEntry = item => write(entryPrefix + item.id, JSON.stringify(item));
@@ -94,7 +94,7 @@
     if (!validCategory(category)) return null;
     const started = Date.now();
     const id = globalThis.crypto?.randomUUID?.() || `${started.toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
-    saveEntry({id, day:localDay(new Date(started)), started, age:getSettings().age, category, answers:[], finished:null, sticker:null});
+    saveEntry({id, day:localDay(new Date(started)), started, age:getSettings().age, category, answers:[], finished:null, speciesId:null});
     return id;
   }
   function answer(id, details) {
@@ -105,17 +105,31 @@
     saveEntry(item);
   }
   function award(item) {
-    const total = entries().filter(entry => entry.finished !== null).length;
+    const counts = new Map(Array.from(species.keys(), id => [id, 0]));
+    let completed = 0;
+    for (const entry of entries()) {
+      if (entry.finished === null) continue;
+      counts.set(entry.speciesId, counts.get(entry.speciesId) + 1);
+      completed++;
+    }
     item.finished = Math.max(Date.now(), item.started);
-    item.sticker = stickers[total % stickers.length].id;
+    if (!completed) { item.speciesId = 'sea-fish'; return; }
+    const fewest = Math.min(...counts.values());
+    const candidates = Array.from(counts.keys()).filter(id => counts.get(id) === fewest);
+    item.speciesId = candidates[Math.floor(Math.random() * candidates.length)];
   }
   function finish(id) {
     const item = entryById(id);
     if (!item || item.answers.length !== 3) return;
-    if (item.finished !== null) return item.sticker;
+    if (item.finished !== null) return item.speciesId;
     award(item);
     saveEntry(item);
-    return item.sticker;
+    return item.speciesId;
+  }
+  function getResidents() {
+    return entries().filter(item => item.finished !== null)
+      .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id))
+      .map(item => item.speciesId);
   }
   function getSummary() {
     const all = entries();
@@ -123,7 +137,7 @@
     const now = new Date();
     const monday = shiftDay(now, -((now.getDay() + 6) % 7));
     const done = all.filter(entry => entry.finished !== null);
-    return {stickerCount:done.length, week:Array.from({length:7}, (_, index) => played.has(localDay(shiftDay(monday, index)))), todayCount:done.filter(entry => entry.day === localDay(now)).length};
+    return {residentCount:done.length, week:Array.from({length:7}, (_, index) => played.has(localDay(shiftDay(monday, index)))), todayCount:done.filter(entry => entry.day === localDay(now)).length, storageWarning};
   }
   function node(tag, className, text) {
     const el = document.createElement(tag);
@@ -172,12 +186,6 @@
     const today = localDay(new Date());
     let selectedDay = today;
     let month = dateFromDay(today);
-    const all = entries();
-    const dayMap = new Map();
-    for (const item of all) {
-      if (!dayMap.has(item.day)) dayMap.set(item.day,[]);
-      dayMap.get(item.day).push(item);
-    }
     function show(index) {
       Array.from(tabs.children).forEach((tab, i) => tab.setAttribute('aria-pressed',String(i === index)));
       panel.replaceChildren();
@@ -186,6 +194,12 @@
       if (index === 2) renderTransfer(panel, () => renderParents(container,options));
     }
     function renderHistory() {
+      const all = entries();
+      const dayMap = new Map();
+      for (const item of all) {
+        if (!dayMap.has(item.day)) dayMap.set(item.day,[]);
+        dayMap.get(item.day).push(item);
+      }
       const completed = all.filter(item => item.finished !== null).length;
       const played = new Set(all.filter(item=>item.answers.length).map(item=>item.day));
       const summary = node('div','kr-stats');
@@ -208,6 +222,7 @@
           head.append(left,node('span','kr-log-state',subtitle));
           const body = node('div','kr-log-body');
           body.append(node('p','kr-log-meta',`${timeLabel(item.started)} スタート　·　${item.age}歳のあそび`));
+          if (item.speciesId) body.append(node('p','kr-arrival',`海に来た仲間　${species.get(item.speciesId).name}`));
           if (!item.answers.length) body.append(node('p','kr-muted','遊びを開きました。'));
           for (const [index, response] of item.answers.entries()) {
             const row = node('div','kr-answer');
@@ -282,9 +297,6 @@
     credits.append(node('summary','','音声・イラストについて'),node('p','kr-muted','日本語音声はOpen JTalkで合成した HTS Voice “Mei” (Normal) です。© 2009–2013 Nagoya Institute of Technology / MMDAgent Project Team。速度・音量を調整してMP3に変換しました。音声波形は Creative Commons Attribution 3.0 Unported（creativecommons.org/licenses/by/3.0/）に基づきます。海の仲間たちの絵は、きらり島のために生成したものです。'));
     panel.append(level,appearance,credits);
   }
-  function safeCopy(item) {
-    return {id:item.id,day:item.day,started:item.started,category:item.category,age:item.age,finished:item.finished,sticker:item.sticker,answers:item.answers.map(a=>({category:a.category,skill:a.skill,firstTry:a.firstTry,question:a.question,answer:a.answer}))};
-  }
   function compatible(local, imported) {
     return local.day===imported.day && local.started===imported.started && local.category===imported.category && local.age===imported.age && local.answers.every((answer, index) => {
       const b = imported.answers[index];
@@ -294,10 +306,9 @@
   function renderTransfer(panel,refresh) {
     const card = node('section','kr-card kr-transfer');
     const status = node('p','kr-status'); status.setAttribute('role','status');
-    const erase = 'ブラウザのデータを消す前や、端末を替えるときには、記録をファイルに保存できます。';
-    card.append(node('h2','kr-h2','記録を持ち運ぶ'),node('p','kr-muted',erase));
+    card.append(node('h2','kr-h2','きろくと海を持ち運ぶ'),node('p','kr-muted','学習記録と、海に来た仲間を一緒に保存できます。端末を替えるときは、ここで書き出したファイルを新しい端末で読み込んでください。'));
     const download = button('記録を書き出す','kr-action',()=>{
-      const data = {app:appId,version:1,sessions:entries().map(safeCopy)};
+      const data = {app:appId,version:2,sessions:entries()};
       const file = new Blob([JSON.stringify(data)],{type:'application/json'});
       const url = URL.createObjectURL(file); const link = document.createElement('a');
       link.href=url; link.download=`きらり島の記録_${localDay(new Date())}.json`; document.body.append(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(url),60000);
@@ -311,12 +322,14 @@
       try {
         if(file.size>24*1024*1024) throw Error('size');
         const data=JSON.parse(await file.text());
-        if (data?.app!==appId || data.version!==1 || !Array.isArray(data.sessions) || data.sessions.length>40000 || !data.sessions.every(validEntry) || new Set(data.sessions.map(e=>e.id)).size!==data.sessions.length) throw Error('format');
+        if (data?.app!==appId || ![1,2].includes(data.version) || !Array.isArray(data.sessions) || data.sessions.length>40000) throw Error('format');
+        const incoming = data.sessions.map(item => decodeEntry(item,data.version));
+        if (incoming.some(item => !item) || new Set(incoming.map(item=>item.id)).size!==incoming.length) throw Error('format');
         let changed=0;
-        for (const item of data.sessions) {
+        for (const item of incoming) {
           const local=entryById(item.id);
           if (local && (local.finished!==null || !compatible(local,item) || (local.answers.length===item.answers.length && item.finished===null))) continue;
-          saveEntry(safeCopy(item)); changed++;
+          saveEntry(item); changed++;
         }
         status.textContent=changed ? `${changed}回分の記録を追加・更新しました。` : '読み込みが完了しました。新しく追加する記録はありませんでした。';
         if(storageWarning) status.textContent+=' '+storageWarning;
@@ -325,37 +338,7 @@
       finally {restore.disabled=false;}
     });
     const actions = node('div','kr-actions'); actions.append(download,restore,fileInput);
-    card.append(actions,node('p','kr-small','読み込み時は同じ回をまとめ、保存済みの記録に追加します。'),status); panel.append(card);
+    card.append(actions,node('p','kr-small','前のバージョンのシールも、集めた枚数ぶん海の仲間になります。同じ記録を読み直しても、仲間は重複しません。'),status); panel.append(card);
   }
-  function renderBook(container,options={}) {
-    const region=page(container,'うみの シールちょう',options.onClose);
-    const done=entries().filter(item => item.finished!==null);
-    const total=done.length;
-    const intro=node('div','kr-book-intro');
-    intro.append(node('p','',total ? 'ぼうけんで あつめた、うみの なかまたち。' : 'ぼうけんを ひとつ おえると、シールが もらえるよ。'),node('strong','kr-book-count',`${total} まい`));
-    const counts = new Map(); for(const item of done) counts.set(item.sticker,(counts.get(item.sticker)||0)+1);
-    const album=node('div','kr-album'); album.setAttribute('aria-label','シールのコレクション');
-    const caption=node('p','kr-sticker-caption',''); caption.setAttribute('role','status');
-    for(const [index,sticker] of stickers.entries()) {
-      const count=counts.get(sticker.id)||0;
-      const badge=node(count?'button':'div',`kr-badge${count?' kr-earned':' kr-locked'}`);
-      const art=node('span','kr-sticker-art'); art.setAttribute('aria-hidden','true');
-      const picture=node('img','kr-glyph'); picture.alt=''; picture.width=96; picture.height=96;
-      picture.src=window.ISLAND_IMAGES?.[sticker.id+'.webp'] || 'assets/'+sticker.id+'.webp'; art.append(picture);
-      badge.style.setProperty('--sticker',sticker.color);
-      badge.append(art,node('span','kr-sticker-name',count ? sticker.name : index===total%stickers.length ? 'つぎの シール' : '？'));
-      if(count>1) badge.append(node('span','kr-mult',`${count}まい`));
-      if(count) {
-        badge.type='button'; badge.setAttribute('aria-label',`${sticker.name}、${count}まい`);
-        badge.addEventListener('click',()=>{
-          caption.textContent=`${sticker.name}　${count}まい`;
-          if (getSettings().motion && !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches && art.animate) art.animate([{transform:'rotate(0deg)'},{transform:'rotate(-9deg) scale(1.13)'},{transform:'rotate(7deg) scale(1.10)'},{transform:'none'}],{duration:480});
-          if(getSettings().sound) options.speak?.(sticker.name);
-        });
-      } else badge.setAttribute('aria-label',`${index+1}ばん、これからのシール`);
-      album.append(badge);
-    }
-    region.append(intro,album,caption);
-  }
-  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,getSummary,renderParents,renderBook,getSticker:id=>stickerMap.has(id) ? {...stickerMap.get(id)} : null});
+  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,getSummary,getResidents,renderParents});
 })();

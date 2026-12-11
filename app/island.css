@@ -55,13 +55,13 @@ body[data-screen=reward] {
   filter:drop-shadow(0 8px 5px #54361f45);transform-origin:50% 95%;
 }
 .reward-chest .chest-closed {opacity:0;}
-.reward-sticker {
+.reward-creature {
   position:absolute;display:grid;place-items:center;left:50%;top:1.5%;
   width:clamp(108px,16.1vw,167px);aspect-ratio:1;transform:translateX(-50%) rotate(-5deg);
   background:radial-gradient(circle at 38% 28%,#fffef2,#fff1be 80%);border:3px solid #c9893e;
   border-radius:50%;box-shadow:inset 0 0 0 4px #fff7d4,inset 0 0 0 6px #f3c66f,0 4px 0 #a36e37,0 6px 22px #faca5770;
 }
-.reward-sticker img {width:82%;height:82%;object-fit:contain;mix-blend-mode:multiply;}
+.reward-creature :is(svg,img) {object-fit:contain;width:92%;height:92%;overflow:visible;}
 .reward-sparks {position:absolute;pointer-events:none;width:68%;height:80%;left:16%;top:2%;overflow:visible;}
 .reward-sparks i {
   position:absolute;left:calc(50% + var(--spark-x) * .51);top:calc(54% + var(--spark-y) * .54);
@@ -121,7 +121,7 @@ body[data-screen=reward] {
 @media (prefers-reduced-motion:no-preference) {
   html:not([data-motion=off]) .reward-chest[data-state=opening] .chest-closed {animation:treasure-lid .86s ease-out both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .chest-open {animation:treasure-open .86s ease-out both;}
-  html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-sticker {animation:treasure-prize .9s cubic-bezier(.22,.75,.3,1) both;}
+  html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-creature {animation:treasure-prize .9s cubic-bezier(.22,.75,.3,1) both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-sparks i {animation:treasure-spark .9s ease-out both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-aura {animation:treasure-rays .93s ease-out both;}
 }
@@ -135,3 +135,40 @@ body[data-screen=reward] {
   .reward-footer {padding:17px 9px 6px;}
   .reward-card .offline-play {font-size:.8rem;}
 }
+
+.island-ports {
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:18px;
+}
+.island-ports .voyage {aspect-ratio:auto;}
+.sea-window {
+  position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;
+  justify-content:space-between;align-items:stretch;min-height:200px;padding:22px;
+  text-align:left;border:1px solid #477e83;border-radius:26px;background:#187b95;
+  color:#fff9de;box-shadow:0 4px 0 #c8ddcf;
+}
+.sea-window-reef,.sea-window-swimmers {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:-2;}
+.sea-window::before {content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#03516763,transparent 45%,#0436477a);}
+.sea-window strong {font-size:clamp(1.5rem,3vw,2.35rem);font-weight:900;line-height:1.25;text-shadow:0 2px 3px #034955,0 0 18px #004b59;}
+.sea-window-bottom {display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:800;}
+.sea-window-bottom>span:first-child {display:flex;align-items:center;gap:6px;border-radius:30px;background:#064655d9;padding:4px 11px;}
+.sea-window-enter {background:#fff8d9;border-radius:50%;width:40px;height:40px;color:#186b74;display:grid;place-items:center;box-shadow:0 2px 0 #417e80;}
+.sea-window-enter svg {width:17px!important;}
+.sea-window-swimmers {z-index:-1;}
+.sea-window-swimmers span {position:absolute;left:40%;top:33%;width:31%;height:34%;filter:drop-shadow(0 3px 3px #165c6c55);animation:harbor-swim 6s ease-in-out infinite alternate;}
+.sea-window-swimmers span:nth-child(2) {left:19%;top:48%;width:20%;animation-delay:-4s;}
+.sea-window-swimmers span:nth-child(3) {left:72%;top:19%;width:20%;animation-delay:-2s;}
+.sea-window-swimmers :is(svg,img) {object-fit:contain;width:100%;height:100%;}
+@keyframes harbor-swim {from {transform:translate(-8%,-5%) rotate(-4deg);}to {transform:translate(12%,6%) rotate(3deg);}}
+.reward-creature {background:radial-gradient(circle at 32% 18%,#fffef4ee 1%,#e4ffffba 35%,#9bdce7a8 73%,#fffdeb 96%);border:2px solid #fff6c7;box-shadow:inset 2px 3px 8px white,0 6px 20px #1757713d;}
+.island-home .week-days {margin-left:auto;}
+@media(max-width:730px) {
+  .island-ports {grid-template-columns:1fr;gap:12px;}
+  .sea-window {min-height:104px;padding:14px 18px;border-radius:20px;}
+  .sea-window strong {font-size:1.35rem;}
+  .sea-window-reef {object-position:50% 64%;}
+  .sea-window-enter {position:absolute;top:calc(50% - 20px);right:16px;}
+  .sea-window-swimmers {left:27%;width:55%;}
+  .sea-window-swimmers span {top:12%;height:74%;}
+}
+@media(prefers-reduced-motion:reduce) {.sea-window-swimmers span {animation:none;}}
+html[data-motion=off] .sea-window-swimmers span {animation:none;}

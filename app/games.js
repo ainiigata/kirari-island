@@ -3,11 +3,14 @@
   'use strict';
 
   const titles = {
-    kana: 'ひらがな', number: 'かず', shape: 'いろ・かたち', memory: 'ものおぼえ'
+    kana: 'ひらがな', number: 'かず', shape: 'いろ・かたち', memory: 'ものおぼえ',
+    puzzle: 'えあわせパズル', search: 'さがしえ', blocks: 'ブロック'
   };
   const worlds = {
     kana: ['✿', 'ことばの はなばたけ'], number: ['🐚', 'かずの はまべ'],
-    shape: ['♜', 'つみきの おしろ'], memory: ['✦', 'たからの もり']
+    shape: ['♜', 'つみきの おしろ'], memory: ['✦', 'たからの もり'],
+    puzzle: ['🧩', 'えあわせ アトリエ'], search: ['🔍', 'しまの たんけんたい'],
+    blocks: ['🧱', 'ブロック こうぼう']
   };
   const worldAsset = name => window.ISLAND_IMAGES?.[name] || 'assets/' + name;
   const words = [
@@ -30,7 +33,7 @@
   const countWords = ['ひとつ','ふたつ','みっつ','よっつ','いつつ','むっつ','ななつ','やっつ','ここのつ','とお'];
   const countInvite = ' さわって かぞえてみよう。';
   const countPraise = n => countWords[n - 1] + '、できたね！';
-  const countSuccess = (n, last) => countPraise(n) + (last ? ' かいがらの ボタンで、シールを みに いこう。' : ' さんかくの ボタンで、つぎに いこう。');
+  const countSuccess = (n, last) => countPraise(n) + (last ? ' かいがらの ボタンで、うみの なかまに あいに いこう。' : ' さんかくの ボタンで、つぎに いこう。');
   const patterns = [['🐚','かいがら'],['⭐','ほし'],['🌷','おはな'],['🍎','りんご'],['🌙','おつきさま'],['🌻','ひまわり']];
   const colors = [
     ['red','あか','#e4494b'],['blue','あお','#3776d7'],['yellow','きいろ','#f6cb33'],
@@ -44,14 +47,18 @@
     retry: 'もう いちど、やってみよう。',
     hint: 'ぴかぴか ひかる ほうを、さわってみよう。',
     next: 'できたね！ さんかくの ボタンで、つぎに いこう。',
-    end: 'やったね！ かいがらの ボタンで、シールを みに いこう。',
+    end: 'やったね！ かいがらの ボタンで、うみの なかまに あいに いこう。',
     remember: 'よく みてね。おぼえたら、かいがらの ボタンを おしてね。',
     remembered: 'かくれたのは、どれかな？',
     first: 'さいしょに いたのは、だあれ？',
     last: 'さいごに いたのは、だあれ？',
     middle: 'まんなかに いたのは、だあれ？',
     pattern: 'ならびを よく みてね。つぎに くるのは、どれかな？',
-    sum: 'ぜんぶ あわせると、いくつかな？'
+    sum: 'ぜんぶ あわせると、いくつかな？',
+    puzzle: 'ひかる ところに はまる ピースを、したから えらんでね。',
+    fitted: 'ぴったり！ つぎの ピースは どれかな？',
+    blocks: 'おてほんと おなじ ブロックを、したから じゅんに つんでね。',
+    stacked: 'のったね！ つぎの ブロックを えらんでね。'
   };
 
   function shuffle(items) {
@@ -321,9 +328,210 @@
       }
     };
   }
-  const factories = {kana: kanaQuestion, number: numberQuestion, shape: shapeQuestion, memory: memoryQuestion};
+  const puzzlePictures = [
+    ['kana.webp','はなばたけの うさぎ'], ['number.webp','はまべの かに'],
+    ['shape.webp','つみきの おしろ'], ['memory.webp','たからばこの くま']
+  ];
+  function puzzleQuestion(age) {
+    const picture = pickFresh('puzzle-pictures',puzzlePictures);
+    const cols = age === 5 ? 3 : 2;
+    const rows = age === 3 ? 1 : 2;
+    const indices = Array.from({length: rows * cols}, (_,i) => i);
+    const missing = shuffle(indices).slice(0,age === 5 ? 3 : 2);
+    const trayOrder = shuffle(missing);
+    const place = id => {
+      const column = cols === 3 ? ['ひだり','まんなか','みぎ'][id % cols] : ['ひだり','みぎ'][id % cols];
+      return rows === 1 ? column : (id < cols ? 'うえの ' : 'したの ') + column;
+    };
+    function paintedTile(id) {
+      const face = element('span','ig-painted-tile');
+      face.setAttribute('aria-hidden','true');
+      face.style.backgroundPosition = (id % cols) * 100 / (cols - 1) + '% ' +
+        (rows === 1 ? 0 : Math.floor(id / cols) * 100) + '%';
+      return face;
+    }
+    return {
+      category:'puzzle', skill:cols * rows + 'ピースの部分と全体', art:'kana',
+      prompt:'ぴったり はめよう', voice:wordsForVoice.puzzle, answer:picture[1],
+      play({root,stage,actions,miss,advance,finish}) {
+        root.style.setProperty('--puzzle-paint','url("' + worldAsset(picture[0]) + '")');
+        root.style.setProperty('--piece-cols',cols);
+        root.style.setProperty('--piece-rows',rows);
+        const model = element('figure','ig-puzzle-model');
+        model.append(sceneryImage(picture[0],''),element('figcaption','','おてほん'));
+        const board = element('div','ig-puzzle-board');
+        board.setAttribute('aria-label',picture[1] + 'の パズル');
+        board.setAttribute('role','group');
+        const tiles = indices.map(id => {
+          const slot = element('span','ig-puzzle-slot');
+          slot.append(paintedTile(id));
+          if (missing.includes(id)) slot.classList.add('ig-empty-slot');
+          board.append(slot);
+          return slot;
+        });
+        let fitted = 0;
+        tiles[missing[0]].classList.add('ig-waiting-slot');
+        board.setAttribute('aria-label',picture[1] + '、' + place(missing[0]) + 'に はめよう');
+        stage.append(model,board);
+        const tray = element('div','ig-piece-tray');
+        const pieces = new Map();
+        for (const id of trayOrder) {
+          const piece = button('ig-piece',() => {
+            const target = missing[fitted];
+            if (id !== target) return miss(piece,pieces.get(target));
+            const slot = tiles[id];
+            slot.classList.remove('ig-empty-slot','ig-waiting-slot');
+            slot.classList.add('ig-in-place');
+            piece.disabled = true;
+            piece.classList.add('ig-used-piece');
+            fitted++;
+            if (fitted === missing.length) return finish(slot);
+            tiles[missing[fitted]].classList.add('ig-waiting-slot');
+            board.setAttribute('aria-label',picture[1] + '、' + place(missing[fitted]) + 'に はめよう');
+            advance(wordsForVoice.fitted);
+            tray.querySelector('button:not(:disabled)').focus({preventScroll:true});
+          },place(id) + 'の ピース');
+          piece.append(paintedTile(id));
+          pieces.set(id,piece);
+          tray.append(piece);
+        }
+        actions.append(tray);
+      }
+    };
+  }
+
+  const searchPlaces = [
+    {art:'number', items:[['🐢','かめ'],['🐟','さかな'],['🐙','たこ'],['🐬','いるか'],['🦀','かに'],['🐚','かいがら'],['🐧','ぺんぎん']]},
+    {art:'kana', items:[['🐰','うさぎ'],['🐞','てんとうむし'],['🌷','チューリップ'],['🐥','ひよこ'],['🍓','いちご'],['🐱','ねこ'],['🌻','ひまわり']]},
+    {art:'memory', items:[['🐻','くま'],['🍄','きのこ'],['🐼','ぱんだ'],['🐨','こあら'],['🍎','りんご'],['🐍','へび'],['🐶','いぬ'],['🍋','れもん']]}
+  ];
+  const searchVoice = name => name + 'を さがしてね。えの なかの、どこに いるかな？';
+  function searchQuestion(age) {
+    const place = pickFresh('search-place',searchPlaces);
+    const wanted = pickFresh('search-target-' + place.art,place.items);
+    const objects = shuffle([wanted, ...shuffle(place.items.filter(item => item !== wanted)).slice(0,2 * age - 4)]);
+    // Keep swimming animals in the water and shore animals on the beach.
+    const water = shuffle([[12,50],[37,54],[62,49],[87,55]]);
+    const sand = shuffle([[18,83],[50,79],[82,84]]);
+    const trail = shuffle([[12,49],[38,51],[63,50],[87,49],[15,79],[47,78],[80,80]]);
+    const points = objects.map(([symbol]) => {
+      if (place.art !== 'number') return trail.pop();
+      return ['🐢','🐟','🐙','🐬'].includes(symbol) ? water.pop() : sand.pop();
+    });
+    return {
+      category:'search', skill:'絵の中から対象を探す（' + objects.length + '個）', art:place.art,
+      prompt:wanted[1] + 'は どこ？', voice:searchVoice(wanted[1]), answer:wanted[1],
+      play({stage,prompt,miss,finish}) {
+        const lens = element('span','ig-find-lens');
+        lens.append(iconBox(...wanted));
+        prompt.append(lens);
+        const board = element('div','ig-seek-board');
+        board.setAttribute('role','group');
+        board.setAttribute('aria-label','さがしえ');
+        board.dataset.age=String(age);
+        const art = sceneryImage('stage-' + place.art + '.webp','ig-seek-scenery');
+        board.append(art);
+        let goal;
+        const empty = button('ig-seek-ground',() => miss(empty,goal),'けしき');
+        empty.tabIndex = -1;
+        board.append(empty);
+        objects.forEach((item,i) => {
+          const [x,y] = points[i];
+          const target = button('ig-hidden-item',() => {
+            if (item !== wanted) return miss(target,goal);
+            target.classList.add('ig-discovered');
+            finish(target);
+          },item[1]);
+          if (item === wanted) goal = target;
+          target.style.left = x + '%';
+          target.style.top = y + '%';
+          target.style.setProperty('--tilt', ((i * 7) % 17 - 8) + 'deg');
+          target.append(iconBox(...item));
+          board.append(target);
+        });
+        stage.append(board);
+      }
+    };
+  }
+
+  const blocks = [
+    ['cube','あかい しかく','#dc6556'], ['bar','きいろい ながしかく','#edb83d'],
+    ['arch','あおい はし','#599ac1'], ['dome','みどりの やま','#78ab72'],
+    ['roof','ももいろの やね','#da88a8'], ['wall','むらさきの だい','#a287c7']
+  ];
+  function toyBlock([shape,,color]) {
+    const block = element('span','ig-toy-block ig-wood-' + shape);
+    block.style.setProperty('--wood',color);
+    block.setAttribute('aria-hidden','true');
+    return block;
+  }
+  function blocksQuestion(age) {
+    const size = age - 1;
+    const cap = pickFresh('block-cap',blocks.filter(b => b[0] === 'roof' || b[0] === 'dome'));
+    const bases = shuffle(blocks.filter(b => b[0] !== 'roof' && b[0] !== 'dome'));
+    const layers = [...bases.slice(0,size - 1),cap];
+    const order = shuffle(layers);
+    return {
+      category:'blocks', skill:size + '段の見本を再現', art:'shape', prompt:'おなじに つもう',
+      voice:wordsForVoice.blocks, answer:layers.map(b => b[1]).join(' → '),
+      play({stage,actions,miss,advance,finish}) {
+        const display = element('div','ig-workbench');
+        const model = element('div','ig-tower ig-tower-model');
+        model.setAttribute('role','img');
+        model.setAttribute('aria-label','おてほん、したから ' + layers.map(b => b[1]).join('、'));
+        const mine = element('div','ig-tower ig-tower-mine');
+        const towerFigure = (tower,name) => {
+          const figure = element('figure','ig-tower-figure');
+          figure.append(element('figcaption','',name),tower,element('span','ig-wood-plinth'));
+          return figure;
+        };
+        display.style.setProperty('--levels',size);
+        display.append(towerFigure(model,'おてほん'),element('span','ig-build-arrow','›'),towerFigure(mine,'つくろう'));
+        stage.append(display);
+        const slots = layers.map(b => {
+          const shown = element('span','ig-layer');
+          shown.dataset.shape = b[0];
+          shown.append(toyBlock(b));
+          model.append(shown);
+          const slot = element('span','ig-layer ig-next-space');
+          slot.dataset.shape = b[0];
+          mine.append(slot);
+          return slot;
+        });
+        const rack = element('div','ig-block-rack');
+        const tools = new Map();
+        let level = 0;
+        function guide() {
+          slots[level].classList.add('ig-build-here');
+          if (age < 5) model.children[level].classList.add('ig-build-example');
+        }
+        guide();
+        order.forEach(b => {
+          const item = button('ig-block-choice',() => {
+            if (b !== layers[level]) return miss(item,tools.get(layers[level]));
+            const slot = slots[level];
+            slot.classList.remove('ig-next-space','ig-build-here');
+            model.children[level].classList.remove('ig-build-example');
+            slot.classList.add('ig-just-built');
+            slot.append(toyBlock(b));
+            level++;
+            if (level === size) return finish(slot);
+            guide();
+            advance(wordsForVoice.stacked);
+          },b[1]);
+          item.append(toyBlock(b));
+          tools.set(b,item);
+          rack.append(item);
+        });
+        actions.append(rack);
+      }
+    };
+  }
+  const factories = {kana:kanaQuestion, number:numberQuestion, shape:shapeQuestion, memory:memoryQuestion,
+    puzzle:puzzleQuestion, search:searchQuestion, blocks:blocksQuestion};
   function voiceLines() {
     const lines = new Set(Object.values(wordsForVoice));
+    searchPlaces.forEach(place => place.items.forEach(([,name]) => lines.add(searchVoice(name))));
     for (const [word] of words) {
       if (earlyWords.includes(word)) lines.add(kanaText(word,3,false));
       lines.add(kanaText(word,4,false));
@@ -354,7 +562,7 @@
     root.setAttribute('aria-label','おべんきょう');
     container.replaceChildren(root);
     let page = 0;
-    let attempts = 0;
+    let mistakes = 0;
     let done = false;
     let showing = Boolean(questions[0].reveal);
     let stopped = false;
@@ -382,7 +590,8 @@
       root.replaceChildren();
       root.dataset.subject = q.category;
       root.dataset.solved = 'false';
-      const backdrop = sceneryImage('stage-' + q.category + '.webp','ig-backdrop');
+      const art = q.art || q.category;
+      const backdrop = sceneryImage('stage-' + art + '.webp','ig-backdrop');
       const breeze = element('div','ig-breeze');
       breeze.setAttribute('aria-hidden','true');
       breeze.append(element('i'),element('i'),element('i'));
@@ -393,7 +602,7 @@
         buddyWrap.classList.add('ig-buddy-tapped');
         say(currentUtterance);
       },'おともだちの こえを きく');
-      const buddy = sceneryImage('buddy-' + q.category + '-idle.webp','ig-buddy');
+      const buddy = sceneryImage('buddy-' + art + '-idle.webp','ig-buddy');
       buddyWrap.append(buddy);
       const head = element('div','ig-head');
       const close = button('ig-control ig-exit',() => end(onExit),'あそびを とじる');
@@ -416,7 +625,7 @@
       heading.tabIndex = -1;
       const stage = element('div','ig-stage');
       let counted = 0;
-      stage.append(q.scene(showing, () => {
+      if (q.scene) stage.append(q.scene(showing, () => {
         if (stopped || done || q !== questions[page]) return 0;
         counted++;
         speak(countWords[counted - 1]);
@@ -435,7 +644,10 @@
       root.setAttribute('aria-label',titles[q.category] + 'の あそび');
       root.append(backdrop,breeze,head,body,actions,foot,festival);
 
-      if (showing) {
+      if (q.play) {
+        q.play({root,stage,actions,prompt,miss,advance,finish});
+        say(q.voice);
+      } else if (showing) {
         const ready = button('ig-primary',() => {
           if (stopped || !showing) return;
           showing = false;
@@ -448,8 +660,13 @@
       } else {
         const choices = element('div','ig-choices');
         choices.style.setProperty('--ig-options',String(q.options.length));
+        let match;
         q.options.forEach(option => {
-          const choice = button('ig-choice',() => choose(option,choice),option.label);
+          const choice = button('ig-choice',() => {
+            if (option.label === q.answer) finish(choice);
+            else miss(choice,match);
+          },option.label);
+          if (option.label === q.answer) match = choice;
           choice.append(option.view());
           choices.append(choice);
         });
@@ -471,41 +688,44 @@
       }
       heading.focus({preventScroll:true});
 
-      function choose(option,choice) {
-        if (stopped || done || showing) return;
-        attempts++;
-        const cards = [...actions.querySelectorAll('.ig-choice')];
-        cards.forEach(card => card.classList.remove('ig-retry'));
-        if (option.label !== q.answer) {
-          sfx('tap');
-          choice.classList.add('ig-retry');
-          if (attempts > 1) {
-            cards.find(card => card.getAttribute('aria-label') === q.answer).classList.add('ig-guided');
-          }
-          status.textContent = attempts > 1 ? 'ひかる ほうを さわってみよう' : 'もう いちど やってみよう';
-          say(attempts > 1 ? wordsForVoice.hint : wordsForVoice.retry);
-          currentUtterance = q.voice;
-          return;
-        }
+      function clearHint() {
+        root.querySelectorAll('.ig-retry,.ig-guided').forEach(card => card.classList.remove('ig-retry','ig-guided'));
+      }
+      function miss(choice,right) {
+        if (stopped || done || showing || q !== questions[page]) return;
+        mistakes++;
+        clearHint();
+        sfx('tap');
+        choice.classList.add('ig-retry');
+        if (mistakes > 1) right.classList.add('ig-guided');
+        status.textContent = mistakes > 1 ? 'ひかる ほうを さわってみよう' : 'もう いちど やってみよう';
+        say(mistakes > 1 ? wordsForVoice.hint : wordsForVoice.retry);
+        currentUtterance = q.voice;
+      }
+      function advance(line) {
+        clearHint();
+        status.textContent = '';
+        sfx('tap');
+        speak(line);
+      }
+      function finish(choice) {
+        if (stopped || done || showing || q !== questions[page]) return;
+        clearHint();
         done = true;
         root.dataset.solved = 'true';
         buddyWrap.classList.remove('ig-buddy-tapped');
-        buddy.src = worldAsset('buddy-' + q.category + '-happy.webp');
+        buddy.src = worldAsset('buddy-' + art + '-happy.webp');
         const star = step.children[page];
         star.classList.remove('ig-now');
         star.classList.add('ig-past','ig-star-won');
         step.setAttribute('aria-label',(page+1) + 'もん できたよ');
         celebrate(root,choice,festival,star);
-        choice.classList.remove('ig-guided');
         choice.classList.add('ig-matched');
-        cards.forEach(card => {card.disabled = true;});
-        if (q.category === 'number') {
-          stage.querySelectorAll('.ig-count-item').forEach(item => {item.disabled = true;});
-        }
+        [...actions.querySelectorAll('button'),...stage.querySelectorAll('button')].forEach(card => {card.disabled = true;});
         status.textContent = q.category === 'number' ? countPraise(Number(q.answer)) : 'できたね！';
         status.classList.add('ig-happy');
         sfx(page === 2 ? 'complete' : 'correct');
-        onAnswer({category: q.category, skill: q.skill, firstTry: attempts === 1, question:q.voice, answer:q.answer});
+        onAnswer({category: q.category, skill:q.skill, firstTry:mistakes === 0, question:q.voice, answer:q.answer});
         dock.replaceChildren();
         const last = page === 2;
         const next = button('ig-primary',() => {
@@ -513,12 +733,12 @@
           sfx('tap');
           if (last) return end(onComplete);
           page++;
-          attempts = 0;
+          mistakes = 0;
           done = false;
           showing = Boolean(questions[page].reveal);
           render();
         });
-        next.append(element('span','ig-button-icon',last ? '🐚' : '▶'),document.createTextNode(last ? 'シールを みる' : 'つぎへ'));
+        next.append(element('span','ig-button-icon',last ? '🐚' : '▶'),document.createTextNode(last ? 'なかまに あう' : 'つぎへ'));
         dock.append(next);
         next.focus({preventScroll:true});
         say(q.category === 'number' ? countSuccess(Number(q.answer),last) : last ? wordsForVoice.end : wordsForVoice.next);

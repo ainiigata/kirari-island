@@ -2,7 +2,7 @@
   'use strict';
   const paths = {
     compass:'<circle cx="12" cy="12" r="9"/><path d="m16.5 7.5-2.8 6.2-6.2 2.8 2.8-6.2z"/>',
-    book:'<path d="M4 4.5h12a3 3 0 0 1 3 3v12H6a3 3 0 0 1-3-3v-10a2 2 0 0 1 2-2z"/><path d="M3 17.5a2 2 0 0 1 2-2h14M9.2 8.8l1.3.1.6-1.2.6 1.2 1.4.2-1 .9.2 1.4-1.2-.7-1.2.7.2-1.4z"/>',
+    fish:'<path d="M3 12s3.4-6.4 9-6.4c3.1 0 5.3 2.4 6.4 4.2L22 7v10l-3.6-2.8c-1.1 1.8-3.3 4.2-6.4 4.2C6.4 18.4 3 12 3 12Z"/><circle cx="8.5" cy="11.2" r=".9" fill="currentColor"/>',
     sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>',
     mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>',
     lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
@@ -23,12 +23,16 @@
   const asset = name => window.ISLAND_IMAGES?.[name] || 'assets/'+name;
   const icon = name => '<i data-icon="'+name+'" aria-hidden="true"></i>';
   const scenes = [
+    ['puzzle','パズル','ピースを はめよう'],
+    ['search','さがしえ','えの なかを さがそう'],
+    ['blocks','ブロック','つみきを つもう'],
     ['kana','ひらがな','おはなの ことばあそび'],
     ['number','かず','かいがらを かぞえよう'],
     ['shape','いろ・かたち','つみきの おしろ'],
     ['memory','ものおぼえ','たからばこを のぞこう']
   ];
   const records = window.IslandRecords;
+  const sea = window.KirariOcean;
   const main = document.querySelector('#main');
   const gate = document.querySelector('#parent-gate');
   let screen = 'home', gameControl = null, soundContext, gateAnswer, noticeTimer;
@@ -111,6 +115,7 @@
   }
   function navigate(next,{push=true}={}){
     if(gameControl?.destroy) gameControl.destroy();
+    if(screen==='ocean') sea.unmount();
     clearTimeout(chestTimer);quietEffects();
     gameControl=null; stopVoice(); screen=next;
     if(push && location.hash!=='#'+next){
@@ -133,47 +138,50 @@
       const done=summary.week[i];return '<span class="weekday '+(done?'done ':'')+(i===today?'is-today':'')+'" aria-label="'+day+'曜日'+(i===today?'、今日':'')+(done?'、遊んだ':'')+'"><span>'+day+'</span><span class="day-mark">'+(done?icon('star'):'')+'</span></span>';
     }).join('');
     const cards=scenes.map(([key,title,sub])=>'<button type="button" class="place-card" data-game="'+key+'"><span class="place-image"><img src="'+asset(key+'.webp')+'" alt="" width="627" height="627"></span><span class="place-label"><span><strong>'+title+'</strong><small>'+sub+'</small></span><span class="card-play">'+icon('play')+'</span></span></button>').join('');
-    main.innerHTML='<section class="voyage" aria-labelledby="voyage-title"><div class="voyage-copy"><span class="day-pill">'+icon('sun')+'まいにち 3もん</span><h1 id="voyage-title">きょうの ぼうけん</h1><p>ふねに のって、まなびの うみへ！</p><button type="button" class="ocean-button" data-game="daily">'+icon('play')+'ぼうけんに でる</button></div><button type="button" class="hero-audio" data-guide="hero" aria-label="ぼうけんの案内を聞く">'+icon('sound')+'</button></section>'+
+    const residents=records.getResidents();
+    const previewFish=residents.slice(-3).map(id=>'<span>'+sea.art(id)+'</span>').join('');
+    const seaCard='<button type="button" class="sea-window" data-go="ocean"><img class="sea-window-reef" src="'+asset('ocean-bg.webp')+'" alt=""><span class="sea-window-swimmers" aria-hidden="true">'+previewFish+'</span><strong>わたしの うみ</strong><span class="sea-window-bottom"><span>'+icon('fish')+'なかま '+summary.residentCount+'</span><span class="sea-window-enter">'+icon('play')+'</span></span></button>';
+    main.innerHTML='<div class="island-ports"><section class="voyage" aria-labelledby="voyage-title"><div class="voyage-copy"><span class="day-pill">'+icon('sun')+'まいにち 3もん</span><h1 id="voyage-title">きょうの ぼうけん</h1><p>ふねに のって、まなびの うみへ！</p><button type="button" class="ocean-button" data-game="daily">'+icon('play')+'ぼうけんに でる</button></div><button type="button" class="hero-audio" data-guide="hero" aria-label="ぼうけんの案内を聞く">'+icon('sound')+'</button></section>'+seaCard+'</div>'+
       '<section aria-labelledby="play-title"><div class="section-line"><h2 id="play-title">'+icon('sparkle')+'あそびを えらぼう</h2><button type="button" class="section-audio" data-guide="activities">'+icon('sound')+'こえで きく</button></div><div class="activity-grid">'+cards+'</div></section>'+
-      '<section class="week-strip" aria-label="今週の記録"><div class="week-title">'+icon('calendar')+'<div><h2>こんしゅうの あしあと</h2><p>あそんだ ひに ほしが つくよ</p></div></div><div class="week-days">'+week+'</div><button type="button" class="week-book" data-go="book">'+icon('star')+'シール <b>'+summary.stickerCount+'</b> まい</button></section>';
+      '<section class="week-strip" aria-label="今週の記録"><div class="week-title">'+icon('calendar')+'<div><h2>こんしゅうの あしあと</h2><p>あそんだ ひに ほしが つくよ</p></div></div><div class="week-days">'+week+'</div></section>';
     paintIcons(main);
   }
   function launch(category,options){
     navigate('game',options);main.className='game-area';
-    const id=records.begin(category);let count=0,sticker=null,finished=false;
+    const id=records.begin(category);let finished=false;
     gameControl=IslandGames.start({category,age:records.getSettings().age,container:main,speak,sfx,onExit:()=>home(),
-      onAnswer(info){records.answer(id,info);count++;if(count===3) sticker=records.finish(id);},
-      onComplete(){if(finished)return;finished=true; reward=sticker || records.finish(id);rewardCategory=category;showReward();}
+      onAnswer(info){records.answer(id,info);},
+      onComplete(){if(finished)return;finished=true; reward=records.finish(id);rewardCategory=category;showReward();}
     });
   }
   function showReward(){
     navigate('reward');main.className='reward-home';
-    const sticker=records.getSticker(reward);
-    const name=sticker?.name || 'うみの シール';
+    const creature=sea.catalog.find(item=>item.id===reward);
+    if(!creature){home();return;}
+    const name=creature.name;
     const card=document.createElement('section');card.className='reward-card';
     card.setAttribute('aria-labelledby','treasure-heading');
     card.innerHTML=
       '<img class="reward-backdrop" alt="">'+
       '<div class="reward-festival">'+
-        '<h1 id="treasure-heading">'+icon('sparkle')+'シール みつけた！'+icon('sparkle')+'</h1>'+
+        '<h1 id="treasure-heading">'+icon('sparkle')+'なかまが きたよ！'+icon('sparkle')+'</h1>'+
         '<button type="button" class="reward-chest" aria-label="もういちど たからばこを あける">'+
           '<span class="reward-aura" aria-hidden="true"></span>'+
           '<img class="chest-open" alt=""><img class="chest-closed" alt="">'+
-          '<span class="reward-sticker"><img alt=""></span>'+
+          '<span class="reward-creature" aria-hidden="true">'+sea.art(reward)+'</span>'+
           '<span class="reward-sparks" aria-hidden="true"></span>'+
           '<span class="reward-replay">'+icon('replay')+'</span>'+
         '</button>'+
         '<p class="reward-name"></p>'+
       '</div>'+
       '<div class="reward-footer"><div class="reward-actions">'+
-        '<button class="ocean-button" type="button" data-go="book">'+icon('book')+'シールちょう</button>'+
+        '<button class="ocean-button" type="button" data-go="ocean">'+icon('fish')+'うみに あいにいく</button>'+
         '<button class="plain-button" type="button" data-go="home">'+icon('home')+'おしまい</button>'+
       '</div><p class="offline-play"></p></div>';
     const chest=card.querySelector('.reward-chest');
-    card.querySelector('.reward-backdrop').src=asset('stage-memory.webp');
+    card.querySelector('.reward-backdrop').src=asset('ocean-bg.webp');
     card.querySelector('.chest-closed').src=asset('treasure-closed.webp');
     card.querySelector('.chest-open').src=asset('treasure-open.webp');
-    card.querySelector('.reward-sticker img').src=asset((sticker?.id || 'sea-shell')+'.webp');
     card.querySelector('.reward-name').textContent=name;
     const sparks=card.querySelector('.reward-sparks');
     for(const [i,angle] of [-166,-145,-124,-103,-81,-60,-39,-17,5].entries()){
@@ -189,17 +197,17 @@
       const motion=records.getSettings().motion && !window.matchMedia('(prefers-reduced-motion:reduce)').matches;
       chest.dataset.state=motion?'opening':'open';
       if(motion) chestTimer=setTimeout(()=>{chest.dataset.state='open';},960);
-      sfx('reveal');speak(replay ? name : 'きょうの シール、みつけたよ！');
+      sfx('reveal');speak(name);
     }
     chest.addEventListener('click',()=>openChest(true));
-    const prompts={kana:'おへやに あるものの なまえを いってみよう。',number:'おうちの スプーンを かぞえてみよう。',memory:'きょう みつけたものを おはなししよう。',daily:'おうちで まるいものを さがしてみよう。',shape:'おうちで まるいものを さがしてみよう。'};
+    const prompts={kana:'おへやに あるものの なまえを いってみよう。',number:'おうちの スプーンを かぞえてみよう。',memory:'きょう みつけたものを おはなししよう。',daily:'おうちで まるいものを さがしてみよう。',shape:'おうちで まるいものを さがしてみよう。',puzzle:'おうちで まるいものを さがしてみよう。',search:'きょう みつけたものを おはなししよう。',blocks:'おうちの つみきも つんでみよう。'};
     const suggestion=card.querySelector('.offline-play');suggestion.textContent=prompts[rewardCategory];
     const listen=document.createElement('button');listen.type='button';listen.className='section-audio tip-audio';listen.setAttribute('aria-label','おうちでの遊びを聞く');listen.innerHTML=icon('sound');listen.onclick=()=>speak(prompts[rewardCategory]);suggestion.append(listen);
     main.append(card);paintIcons(main);openChest(false);
   }
-  function book(options){
-    navigate('book',options);main.className='records-area';
-    records.renderBook(main,{onClose:()=>home(),speak});speak('シールちょうだよ。あつめた シールを みてみよう！');
+  function ocean(options,focusId){
+    navigate('ocean',options);main.className='ocean-area';
+    sea.mount(main,{residents:records.getResidents(),focusId,speak,onPlay:()=>launch('daily'),onClose:()=>home()});
   }
   function parents(){
     navigate('parents');main.className='records-area';records.renderParents(main,{onClose:()=>home(),onSettings:settingsUi});
@@ -232,14 +240,20 @@
     unlockAudio();
     if(btn.dataset.game){launch(btn.dataset.game);return;}
     if(btn.dataset.go==='home'){home();return;}
-    if(btn.dataset.go==='book'){book();return;}
+    if(btn.dataset.go==='ocean'){ocean(undefined,screen==='reward'?reward:undefined);return;}
     if(btn.dataset.guide){
       if(!records.getSettings().sound){records.setSettings({sound:true});settingsUi();}
-      speak(btn.dataset.guide==='hero'?'ふねに のって、きょうの ぼうけんに でかけよう。したの えを さわると、すきな あそびを えらべるよ。':'ひらがな、かず、いろと かたち、ものおぼえ。すきな えを さわってね。');
+      speak(btn.dataset.guide==='hero'?'ふねに のって、きょうの ぼうけんに でかけよう。したの えを さわると、すきな あそびを えらべるよ。':'パズル、さがしえ、ブロックも あるよ。すきな えを さわってね。');
     }
   });
-  window.addEventListener('popstate',()=>{if(gate.open)gate.close();if(location.hash==='#book')book({push:false});else{home({push:false});try{history.replaceState(null,'','#home');}catch{}}});
+  function restoreView(){
+    if(gate.open)gate.close();
+    const isOcean=['#ocean','#book'].includes(location.hash);
+    if(isOcean)ocean({push:false});else home({push:false});
+    if(location.hash && location.hash!=='#'+screen){try{history.replaceState(null,'','#'+screen);}catch{}}
+  }
+  window.addEventListener('popstate',restoreView);
   window.addEventListener('pagehide',()=>{stopVoice();quietEffects();});
   document.addEventListener('visibilitychange',()=>{if(document.hidden){stopVoice();quietEffects();}});
-  paintIcons(document);settingsUi();if(location.hash==='#book')book({push:false});else home({push:false});
+  paintIcons(document);settingsUi();restoreView();
 })();

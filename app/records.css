@@ -69,21 +69,22 @@
 .kr-action:disabled {opacity:.6;}.kr-file {display:none;}
 .kr-page .kr-status:not(:empty) {background:#fff1d6;color:#6f5533;border-radius:12px;padding:10px 13px;margin-top:12px;font-size:.92rem;}
 .kr-show-records {margin-top:10px;}
-.kr-book-intro {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;color:var(--kr-sub);font-size:1rem;}
-.kr-book-count {flex-shrink:0;background:#ffecbc;border:1px solid #edd6a3;border-radius:100px;padding:7px 13px;color:#75522a;}
-.kr-album {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,1.5vw,15px);border:2px solid #dfdbc6;border-radius:25px;background:#fffdf2;box-shadow:inset 0 0 0 6px #f9f2dc,0 4px 0 #dedcc8; padding:clamp(16px,2.5vw,28px);}
-.kr-badge {min-width:0;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;border-radius:18px;min-height:clamp(100px,14vw,150px);padding:10px 4px;text-align:center;}
-.kr-locked {border:1.5px dashed #dcdfd3;color:#79847b;background:#fbfcf4;}
-.kr-earned {border:1px solid #dedecb;background:#fffef9;box-shadow:0 2px 0 #e7e5d0;}
-.kr-sticker-art {width:clamp(46px,7.4vw,78px);height:clamp(46px,7.4vw,78px);display:grid;place-items:center;background:var(--sticker);border:3px solid #fff;border-radius:32% 46% 40% 44%;box-shadow:0 3px 0 #53613e14;font-family:'Apple Color Emoji','Segoe UI Emoji',sans-serif;font-size:clamp(1.75rem,4.4vw,3.3rem);line-height:1;}
-.kr-locked .kr-sticker-art {background:var(--sticker);opacity:.7;border:2px dashed #dcdccb;box-shadow:none;}
-.kr-locked .kr-glyph {filter:grayscale(1);opacity:.35;}
-.kr-sticker-name {font-size:clamp(.85rem,1.5vw,.96rem);font-weight:750;line-height:1.5;white-space:normal;}
-.kr-mult {position:absolute;top:4px;right:6px;font-size:.73rem;background:#f6ebbd;color:#64572e;border-radius:14px;padding:2px 5px;}
-.kr-page .kr-sticker-caption {min-height:1.6em;text-align:center;margin-top:14px;color:var(--kr-sub);font-weight:650;}
-@media(max-width:690px){.kr-history{grid-template-columns:minmax(0,1fr);}.kr-album{grid-template-columns:repeat(3,minmax(0,1fr));}.kr-book-intro{align-items:start;}}
-@media(max-width:440px){.kr-page{padding:14px 10px;}.kr-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}.kr-tab{padding:6px 4px;font-size:.85rem!important;}.kr-card{padding:15px 12px;}.kr-age span{font-size:.74rem;}.kr-badge{padding:7px 2px;}.kr-album{gap:5px;padding:12px 8px;}.kr-sticker-name{font-size:.8rem;}}
-@media(max-width:320px){.kr-album{grid-template-columns:repeat(2,minmax(0,1fr));}.kr-stats{gap:4px;}.kr-stat span{font-size:.79rem;}.kr-nav{flex-wrap:wrap;}}
-@media(hover:hover){.kr-back:hover,.kr-month-btn:not(:disabled):hover,.kr-day:not(:disabled):not([aria-pressed='true']):hover,.kr-earned:hover,.kr-tab:not([aria-pressed='true']):hover{background:#f0f5e8;}}
-
-.kr-sticker-art .kr-glyph{display:block;width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}.kr-sticker-art{background:#fffdf4}.kr-locked .kr-glyph{filter:grayscale(1);opacity:.25}
+.kr-page .kr-arrival {color:#266c71;font-size:.9rem;font-weight:720;margin:5px 0 10px;}
+@media (max-width:690px) {
+  .kr-history {grid-template-columns:minmax(0,1fr);}
+}
+@media (max-width:440px) {
+  .kr-page {padding:14px 10px;}
+  .kr-tabs {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));}
+  .kr-tab {padding:6px 4px;font-size:.85rem!important;}
+  .kr-card {padding:15px 12px;}
+  .kr-age span {font-size:.74rem;}
+}
+@media (max-width:320px) {
+  .kr-stats {gap:4px;}
+  .kr-stat span {font-size:.79rem;}
+  .kr-nav {flex-wrap:wrap;}
+}
+@media (hover:hover) {
+  .kr-back:hover,.kr-month-btn:not(:disabled):hover,.kr-day:not(:disabled):not([aria-pressed='true']):hover,.kr-tab:not([aria-pressed='true']):hover {background:#f0f5e8;}
+}

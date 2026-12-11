@@ -228,7 +228,7 @@
             const row = node('div','kr-answer');
             const questionCaption = response.question || response.skill || categories[response.category];
             row.append(node('strong','',`${index + 1}. ${questionCaption}`));
-            const result = response.firstTry ? '最初のタッチでできた' : 'もう一度ためしてできた';
+            const result = response.firstTry ? '最初の挑戦でできた' : 'もう一度ためしてできた';
             row.append(node('span','',`${response.answer ? response.answer + '　·　' : ''}${result}`)); body.append(row);
           }
           details.append(head,body); dayInfo.append(details);

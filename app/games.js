@@ -55,10 +55,8 @@
     middle: 'まんなかに いたのは、だあれ？',
     pattern: 'ならびを よく みてね。つぎに くるのは、どれかな？',
     sum: 'ぜんぶ あわせると、いくつかな？',
-    puzzle: 'ひかる ところに はまる ピースを、したから えらんでね。',
-    fitted: 'ぴったり！ つぎの ピースは どれかな？',
-    blocks: 'おてほんと おなじ ブロックを、したから じゅんに つんでね。',
-    stacked: 'のったね！ つぎの ブロックを えらんでね。'
+    puzzle: 'すきな ピースを、ぴったり はまる ところに はこんでね。',
+    fitted: 'ぴったり！ つぎの ピースは どれかな？'
   };
 
   function shuffle(items) {
@@ -330,72 +328,148 @@
   }
   const puzzlePictures = [
     ['kana.webp','はなばたけの うさぎ'], ['number.webp','はまべの かに'],
-    ['shape.webp','つみきの おしろ'], ['memory.webp','たからばこの くま']
+    ['shape.webp','つみきの おしろ'], ['memory.webp','たからばこの くま'],
+    ['puzzle.webp','かめの パズル'], ['search.webp','むしめがねの らっこ'],
+    ['blocks.webp','つみきで あそぶ くま']
   ];
+  let jigsawRound = 0;
+
+  // Traverse each edge clockwise. Opposite signs on adjoining edges draw the
+  // same curved cut in reverse, including when cells are taller than wide.
+  function jigsawOutline(x, y, width, height, signs) {
+    let path = 'M' + x + ' ' + y;
+    for (const [edge, [dx,dy]] of [[width,0],[0,height],[-width,0],[0,-height]].entries()) {
+      const length = Math.hypot(dx,dy);
+      const sign = signs[edge];
+      if (sign) {
+        const unit = Math.min(width,height) / 100;
+        const pin = (along, out) => {
+          const u = .5 + along * unit / length;
+          const v = out * sign * unit / length;
+          return (x + u*dx + v*dy) + ' ' + (y + u*dy - v*dx);
+        };
+        path += ' L' + pin(-16,0) +
+          ' C' + pin(-8,0) + ' ' + pin(-8,4) + ' ' + pin(-10,8) +
+          ' C' + pin(-17,19) + ' ' + pin(-8,24) + ' ' + pin(0,24) +
+          ' C' + pin(8,24) + ' ' + pin(17,19) + ' ' + pin(10,8) +
+          ' C' + pin(8,4) + ' ' + pin(8,0) + ' ' + pin(16,0);
+      }
+      x += dx; y += dy;
+      path += ' L' + x + ' ' + y;
+    }
+    return path + ' Z';
+  }
+
+  function jigsawSvg(tag, attrs = {}) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [name,value] of Object.entries(attrs)) node.setAttribute(name, String(value));
+    return node;
+  }
   function puzzleQuestion(age) {
     const picture = pickFresh('puzzle-pictures',puzzlePictures);
     const cols = age === 5 ? 3 : 2;
     const rows = age === 3 ? 1 : 2;
-    const indices = Array.from({length: rows * cols}, (_,i) => i);
-    const missing = shuffle(indices).slice(0,age === 5 ? 3 : 2);
-    const trayOrder = shuffle(missing);
-    const place = id => {
-      const column = cols === 3 ? ['ひだり','まんなか','みぎ'][id % cols] : ['ひだり','みぎ'][id % cols];
-      return rows === 1 ? column : (id < cols ? 'うえの ' : 'したの ') + column;
-    };
-    function paintedTile(id) {
-      const face = element('span','ig-painted-tile');
-      face.setAttribute('aria-hidden','true');
-      face.style.backgroundPosition = (id % cols) * 100 / (cols - 1) + '% ' +
-        (rows === 1 ? 0 : Math.floor(id / cols) * 100) + '%';
-      return face;
-    }
+    const size = cols * 100;
+    const width = size / cols, height = size / rows;
+    const polarity = () => Math.random() < .5 ? -1 : 1;
+    const vertical = Array.from({length:rows}, () => Array.from({length:cols-1},polarity));
+    const horizontal = Array.from({length:rows-1}, () => Array.from({length:cols},polarity));
+    const cells = Array.from({length:rows*cols}, (_,i) => {
+      const col = i % cols, row = Math.floor(i / cols), x = col*width, y = row*height;
+      const signs = [
+        row ? -horizontal[row-1][col] : 0, col < cols-1 ? vertical[row][col] : 0,
+        row < rows-1 ? horizontal[row][col] : 0, col ? -vertical[row][col-1] : 0
+      ];
+      const path = jigsawOutline(x,y,width,height,signs);
+      const [top,right,bottom,left] = signs.map(sign => sign > 0 ? 30 : 6);
+      const looseBox = [x-left,y-top,width+left+right,height+top+bottom];
+      const side = (cols===3 ? ['ひだり','まんなか','みぎ'] : ['ひだり','みぎ'])[col];
+      const place = rows === 1 ? side : (row ? 'したの ' : 'うえの ') + side;
+      return {id:i, x, y, path, looseBox, place};
+    });
     return {
-      category:'puzzle', skill:cols * rows + 'ピースの部分と全体', art:'kana',
-      prompt:'ぴったり はめよう', voice:wordsForVoice.puzzle, answer:picture[1],
-      play({root,stage,actions,miss,advance,finish}) {
-        root.style.setProperty('--puzzle-paint','url("' + worldAsset(picture[0]) + '")');
-        root.style.setProperty('--piece-cols',cols);
-        root.style.setProperty('--piece-rows',rows);
-        const model = element('figure','ig-puzzle-model');
+      category:'puzzle', skill:cells.length + 'ピースの絵を自由な順番で組み立てる', art:'kana',
+      prompt:'えを つなげよう', voice:wordsForVoice.puzzle, answer:picture[1],
+      play({root,stage,actions,bindMove,miss,advance,finish}) {
+        const printId = 'jg-picture-' + (++jigsawRound);
+        const pattern = jigsawSvg('pattern',{id:printId, width:size, height:size, patternUnits:'userSpaceOnUse'});
+        pattern.append(jigsawSvg('image',{href:worldAsset(picture[0]), width:size, height:size, preserveAspectRatio:'xMidYMid slice'}));
+        const defs = jigsawSvg('defs');
+        defs.append(pattern);
+        const sheet = jigsawSvg('svg',{class:'jg-defs', width:0, height:0, 'aria-hidden':true});
+        sheet.append(defs);
+        stage.append(sheet);
+        // Both the loose piece and its socket use the exact same cut and image coordinates.
+        function drawing(cell, loose) {
+          const box = loose ? cell.looseBox : [cell.x,cell.y,width,height];
+          const svg = jigsawSvg('svg',{class:'jg-image',viewBox:box.join(' '),'aria-hidden':true,focusable:false});
+          svg.append(
+            jigsawSvg('path',{d:cell.path,class:'jg-underlay'}),
+            jigsawSvg('path',{d:cell.path,class:'jg-print',fill:'url(#'+printId+')'}),
+            jigsawSvg('path',{d:cell.path,class:'jg-cut'})
+          );
+          return svg;
+        }
+        const model = element('figure','jg-model');
         model.append(sceneryImage(picture[0],''),element('figcaption','','おてほん'));
-        const board = element('div','ig-puzzle-board');
-        board.setAttribute('aria-label',picture[1] + 'の パズル');
+        const frame = element('div','jg-frame');
+        const board = element('div','jg-board');
         board.setAttribute('role','group');
-        const tiles = indices.map(id => {
-          const slot = element('span','ig-puzzle-slot');
-          slot.append(paintedTile(id));
-          if (missing.includes(id)) slot.classList.add('ig-empty-slot');
+        board.setAttribute('aria-label',picture[1] + 'を つくる ところ');
+        root.style.setProperty('--jg-cols',cols);
+        root.style.setProperty('--jg-rows',rows);
+        root.style.setProperty('--jg-guide',age === 3 ? '.55' : age === 4 ? '.28' : '.08');
+        frame.append(board);
+        stage.append(model,frame);
+        const sockets = cells.map(cell => {
+          const slot = element('button','jg-slot');
+          slot.type = 'button';
+          slot.dataset.slot = cell.id;
+          slot.setAttribute('aria-label',cell.place + 'に はめる');
+          slot.append(drawing(cell,false));
           board.append(slot);
           return slot;
         });
-        let fitted = 0;
-        tiles[missing[0]].classList.add('ig-waiting-slot');
-        board.setAttribute('aria-label',picture[1] + '、' + place(missing[0]) + 'に はめよう');
-        stage.append(model,board);
-        const tray = element('div','ig-piece-tray');
-        const pieces = new Map();
-        for (const id of trayOrder) {
-          const piece = button('ig-piece',() => {
-            const target = missing[fitted];
-            if (id !== target) return miss(piece,pieces.get(target));
-            const slot = tiles[id];
-            slot.classList.remove('ig-empty-slot','ig-waiting-slot');
-            slot.classList.add('ig-in-place');
-            piece.disabled = true;
-            piece.classList.add('ig-used-piece');
-            fitted++;
-            if (fitted === missing.length) return finish(slot);
-            tiles[missing[fitted]].classList.add('ig-waiting-slot');
-            board.setAttribute('aria-label',picture[1] + '、' + place(missing[fitted]) + 'に はめよう');
-            advance(wordsForVoice.fitted);
-            tray.querySelector('button:not(:disabled)').focus({preventScroll:true});
-          },place(id) + 'の ピース');
-          piece.append(paintedTile(id));
-          pieces.set(id,piece);
+        const tray = element('div','jg-tray');
+        tray.dataset.count = cells.length;
+        tray.setAttribute('role','group');
+        tray.setAttribute('aria-label','えの ピース');
+        for (const cell of shuffle(cells)) {
+          const piece = element('button','jg-piece');
+          piece.type = 'button';
+          piece.dataset.piece = cell.id;
+          piece.setAttribute('aria-label',cell.place + 'の ピース');
+          piece.setAttribute('aria-pressed','false');
+          piece.append(drawing(cell,true));
           tray.append(piece);
         }
         actions.append(tray);
+        let placed = 0;
+        bindMove({
+          source:'.jg-piece', target:'.jg-slot',
+          select(source) {
+            for (const item of tray.children) item.setAttribute('aria-pressed',String(item === source));
+            board.classList.toggle('jg-ready',Boolean(source));
+          },
+          drop(source,target) {
+            if (target.disabled || source.disabled) return false;
+            if (source.dataset.piece !== target.dataset.slot) {
+              miss(target,sockets[Number(source.dataset.piece)]);
+              return false;
+            }
+            source.disabled = true;
+            target.disabled = true;
+            target.classList.add('jg-fitted');
+            placed++;
+            if (placed === cells.length) {
+              board.classList.add('jg-complete');
+              finish(target);
+            } else {
+              advance(wordsForVoice.fitted);
+            }
+            return true;
+          }
+        });
       }
     };
   }
@@ -455,82 +529,246 @@
   }
 
   const blocks = [
-    ['cube','あかい しかく','#dc6556'], ['bar','きいろい ながしかく','#edb83d'],
-    ['arch','あおい はし','#599ac1'], ['dome','みどりの やま','#78ab72'],
-    ['roof','ももいろの やね','#da88a8'], ['wall','むらさきの だい','#a287c7']
+    {shape:'cube', name:'あかい しかく', color:'#e57261'},
+    {shape:'arch', name:'あおい トンネル', color:'#58acc2'},
+    {shape:'roof', name:'ももいろの やね', color:'#ec899e'},
+    {shape:'bar', name:'きいろい はり', color:'#eab747', width:3},
+    {shape:'dome', name:'みどりの まるやね', color:'#83ae6b'},
+    {shape:'wall', name:'むらさきの おしろ', color:'#af89bf'}
   ];
-  function toyBlock([shape,,color]) {
-    const block = element('span','ig-toy-block ig-wood-' + shape);
-    block.style.setProperty('--wood',color);
-    block.setAttribute('aria-hidden','true');
-    return block;
+  const constructionVoice = {
+    free:'ブロックを ゆびで はこんで、すきな ものを つくろう。ふたつ おいたら、もっと つんでも、できた ボタンを おしても いいよ。',
+    house:'すきな ばしょに おうちを つくろう。ブロックの うえに、やねを のせてみてね。',
+    tunnel:'トンネルを つくろう。あおい トンネルを じめんに おいて、そのうえに すきな ブロックを のせてね。',
+    bridge:'はしを つくろう。まんなかを あけて、ふたつの はしらに きいろい はりを わたしてね。',
+    castle:'おしろを つくろう。たかさの ちがう ふたつの とうに、すきな やねを のせてね。',
+    done:'できたら、みどりの できた ボタンを おしてね。',
+    move:'その れつは いっぱい。べつの ところに おいてみよう。',
+    clear:'おかたづけ できたね。'
+  };
+  const buildingGoals = {
+    free:{title:'すきな ものを つくろう', example:[]},
+    house:{title:'おうちを つくろう', example:[[0,0,'cube'],[0,1,'roof']]},
+    tunnel:{title:'トンネルを つくろう', example:[[0,0,'arch'],[0,1,'cube']]},
+    bridge:{title:'はしを かけよう', example:[[0,0,'cube'],[2,0,'cube'],[0,1,'bar']]},
+    castle:{title:'おしろを つくろう', example:[[0,0,'cube'],[0,1,'roof'],[2,0,'arch'],[2,1,'cube'],[2,2,'dome']]}
+  };
+  const blockTypes = new Map(blocks.map(block => [block.shape,block]));
+  const blockWidth = shape => blockTypes.get(shape).width || 1;
+  const roofTypes = new Set(['roof','dome','wall']);
+  function woodenShape(shape) {
+    const toy = element('span','bc-brick bc-' + shape);
+    toy.style.setProperty('--wood',blockTypes.get(shape).color);
+    toy.setAttribute('aria-hidden','true');
+    return toy;
+  }
+  function buildingIcon(key) {
+    const marks = {
+      free:'<path d="m4 12 3.8-4.2 2.7 2.7 3.9-6 5.6 8.3-4 6.7H8Z"/>',
+      task:'<rect x="5" y="5" width="14" height="16" rx="3"/><path d="M9 5V3h6v2m-6 7 2 2 4-5"/>',
+      undo:'<path d="m8 5-5 5 5 5m-4-5h9a6 6 0 1 1 0 12" transform="translate(0 -2)"/>',
+      bin:'<path d="m3 10 2 9h14l2-9H3Zm3 0 2-6h8l2 6M9 13v3m6-3v3"/>',
+      check:'<path d="m4 12 5 5L20 6"/>'
+    };
+    return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">'+marks[key]+'</svg>';
   }
   function blocksQuestion(age) {
-    const size = age - 1;
-    const cap = pickFresh('block-cap',blocks.filter(b => b[0] === 'roof' || b[0] === 'dome'));
-    const bases = shuffle(blocks.filter(b => b[0] !== 'roof' && b[0] !== 'dome'));
-    const layers = [...bases.slice(0,size - 1),cap];
-    const order = shuffle(layers);
-    return {
-      category:'blocks', skill:size + '段の見本を再現', art:'shape', prompt:'おなじに つもう',
-      voice:wordsForVoice.blocks, answer:layers.map(b => b[1]).join(' → '),
-      play({stage,actions,miss,advance,finish}) {
-        const display = element('div','ig-workbench');
-        const model = element('div','ig-tower ig-tower-model');
-        model.setAttribute('role','img');
-        model.setAttribute('aria-label','おてほん、したから ' + layers.map(b => b[1]).join('、'));
-        const mine = element('div','ig-tower ig-tower-mine');
-        const towerFigure = (tower,name) => {
-          const figure = element('figure','ig-tower-figure');
-          figure.append(element('figcaption','',name),tower,element('span','ig-wood-plinth'));
-          return figure;
-        };
-        display.style.setProperty('--levels',size);
-        display.append(towerFigure(model,'おてほん'),element('span','ig-build-arrow','›'),towerFigure(mine,'つくろう'));
-        stage.append(display);
-        const slots = layers.map(b => {
-          const shown = element('span','ig-layer');
-          shown.dataset.shape = b[0];
-          shown.append(toyBlock(b));
-          model.append(shown);
-          const slot = element('span','ig-layer ig-next-space');
-          slot.dataset.shape = b[0];
-          mine.append(slot);
-          return slot;
+    const columns = age === 3 ? 4 : 5;
+    const rows = age === 5 ? 4 : 3;
+    const task = age === 3 ? 'free' : pickFresh('building-task-' + age,
+      age === 4 ? ['house','tunnel'] : ['bridge','castle']);
+    const stock = age === 3 ? blocks.slice(0,4) : blocks;
+    const question = {
+      category:'blocks', art:'shape', skill:'積み木の構成と空間把握',
+      prompt:buildingGoals[task].title, voice:constructionVoice[task], answer:'',
+      play({root,stage,actions,bindMove,miss,sfx,speak,finish}) {
+        let goal = task, pieces = [], selected = null, nextId = 1;
+        const history = [];
+        const shop = element('div','bc-workshop');
+        shop.style.setProperty('--bc-cols',columns);
+        shop.style.setProperty('--bc-rows',rows);
+        const header = element('div','bc-worktop');
+        const plan = element('div','bc-plan');
+        const modes = element('div','bc-modes');
+        header.append(plan,modes);
+        const field = element('div','bc-field');
+        field.setAttribute('role','group');
+        field.setAttribute('aria-label','つみきの ひろば');
+        const lanes = element('div','bc-lanes');
+        const buildings = element('div','bc-buildings');
+        const plinth = element('div','bc-plinth');
+        const layerNames = ['いち','に','さん','よん','ご'];
+        const pads = Array.from({length:columns},(_,col)=>{
+          const pad = button('bc-pad bc-destination',()=>{},layerNames[col]+'ばんの ばしょに おく');
+          pad.dataset.col=col;
+          pad.innerHTML='<span aria-hidden="true">＋</span>';
+          lanes.append(pad);
+          return pad;
         });
-        const rack = element('div','ig-block-rack');
-        const tools = new Map();
-        let level = 0;
-        function guide() {
-          slots[level].classList.add('ig-build-here');
-          if (age < 5) model.children[level].classList.add('ig-build-example');
+        field.append(lanes,buildings);
+        shop.append(header,field,plinth); stage.append(shop);
+        const shelf = element('div','bc-shelf');
+        shelf.setAttribute('role','group'); shelf.setAttribute('aria-label','つみきばこ');
+        stock.forEach(type=>{
+          const choice = button('bc-choice bc-source',()=>{},type.name);
+          choice.dataset.shape=type.shape;
+          choice.append(woodenShape(type.shape)); shelf.append(choice);
+        });
+        const controls = element('div','bc-controls');
+        const undo = button('bc-undo',()=>{
+          if(!history.length)return;
+          deselect(); pieces=history.pop();
+          sfx('tap'); redraw();
+        },'ひとつ もどす');
+        undo.innerHTML=buildingIcon('undo')+'<span>もどす</span>';
+        const bin = button('bc-bin bc-destination',()=>{},'えらんだ つみきを かたづける');
+        bin.innerHTML=buildingIcon('bin')+'<span>かたづけ</span>';
+        const doneButton = button('bc-done',()=>{
+          if(!meetsGoal()){
+            const hint=goal==='free' ? shelf.querySelector('button') : plan;
+            miss(doneButton,hint,constructionVoice[goal]);
+            return;
+          }
+          deselect();
+          question.answer=buildingGoals[goal].title+'（'+pieces.length+'こ、'+
+            Math.max(...pieces.map(p=>p.level+1))+'だん）';
+          finish(doneButton);
+        },'できた！');
+        doneButton.innerHTML=buildingIcon('check')+'<span>できた！</span>';
+        controls.append(undo,bin,doneButton);
+        actions.append(shelf,controls);
+
+        function heightAt(col,layout) {
+          return layout.reduce((h,p)=>col>=p.col && col<p.col+blockWidth(p.shape) ?
+            Math.max(h,p.level+1) : h,0);
         }
-        guide();
-        order.forEach(b => {
-          const item = button('ig-block-choice',() => {
-            if (b !== layers[level]) return miss(item,tools.get(layers[level]));
-            const slot = slots[level];
-            slot.classList.remove('ig-next-space','ig-build-here');
-            model.children[level].classList.remove('ig-build-example');
-            slot.classList.add('ig-just-built');
-            slot.append(toyBlock(b));
-            level++;
-            if (level === size) return finish(slot);
-            guide();
-            advance(wordsForVoice.stacked);
-          },b[1]);
-          item.append(toyBlock(b));
-          tools.set(b,item);
-          rack.append(item);
-        });
-        actions.append(rack);
+        function landingLevel(col,width,layout) {
+          return Math.max(...Array.from({length:width},(_,i)=>heightAt(col+i,layout)));
+        }
+        // Settle from the ground up when a support is carried elsewhere.
+        function without(id) {
+          const layout=[];
+          pieces.filter(p=>p.id!==id).sort((a,b)=>a.level-b.level).forEach(p=>{
+            const level=landingLevel(p.col,blockWidth(p.shape),layout);
+            layout.push({...p,level});
+          });
+          return layout;
+        }
+        function save() {
+          history.push(pieces);
+        }
+        function covers(p,col) {return p.col<=col && col<p.col+blockWidth(p.shape);}
+        function at(col,level) {return pieces.find(p=>p.level===level && covers(p,col));}
+        function meetsGoal() {
+          if(goal==='free')return pieces.length>=2;
+          if(goal==='house')return pieces.some(p=>roofTypes.has(p.shape) && p.level>0);
+          if(goal==='tunnel')return pieces.some(p=>p.shape==='arch' && p.level===0 && at(p.col,1));
+          if(goal==='bridge')return pieces.some(p=>p.shape==='bar' && p.level>0 &&
+            at(p.col,p.level-1) && at(p.col+2,p.level-1) &&
+            !Array.from({length:p.level},(_,i)=>at(p.col+1,i)).some(Boolean));
+          const tops=pieces.filter(p=>roofTypes.has(p.shape) && p.level>0 &&
+            heightAt(p.col,pieces)===p.level+1);
+          return tops.some(a=>tops.some(b=>a.col!==b.col && a.level!==b.level));
+        }
+        function setSelected(el) {
+          if(selected){selected.classList.remove('bc-picked');selected.setAttribute('aria-pressed','false');}
+          selected=el;
+          if(el){el.classList.add('bc-picked');el.setAttribute('aria-pressed','true');}
+          shop.classList.toggle('bc-holding',Boolean(el));
+          bin.disabled=!el?.dataset.uid;
+        }
+        function place(source,target) {
+          const id=Number(source.dataset.uid)||0;
+          const current=id ? pieces.find(p=>p.id===id) : null;
+          if(id && !current)return;
+          if(target===bin) {
+            if(!current)return false;
+            save();pieces=without(id);redraw();sfx('tap');speak(constructionVoice.clear);return;
+          }
+          const shape=source.dataset.shape;
+          const width=blockWidth(shape);
+          const col=Math.min(Number(target.dataset.col),columns-width);
+          if(!Number.isInteger(col)||col<0)return false;
+          if(current?.col===col)return;
+          const settled=current ? without(id) : pieces;
+          const level=landingLevel(col,width,settled);
+          if(level>=rows){speak(constructionVoice.move);return false;}
+          const wasReady=meetsGoal();
+          save();pieces=[...settled,{id:id||nextId++,shape,col,level}];
+          redraw(id||nextId-1);
+          sfx('tap');
+          if(!wasReady && meetsGoal())speak(constructionVoice.done);
+        }
+        const deselect=bindMove({source:'.bc-source',target:'.bc-destination',select:setSelected,drop:place});
+        function redraw(freshId) {
+          buildings.replaceChildren();
+          const ready=meetsGoal();
+          for(const p of pieces) {
+            const type=blockTypes.get(p.shape);
+            const b=button('bc-placed bc-source',()=>{},layerNames[p.col]+'ばんの '+(p.level+1)+'だんめの '+type.name);
+            Object.assign(b.dataset,{shape:p.shape,uid:String(p.id),col:String(p.col),level:String(p.level)});
+            b.style.setProperty('--bc-col',p.col);b.style.setProperty('--bc-level',p.level);
+            b.style.setProperty('--bc-span',blockWidth(p.shape));
+            if(p.id===freshId)b.classList.add('bc-land');
+            b.append(woodenShape(p.shape));
+            for(let dx=0;dx<blockWidth(p.shape);dx++){
+              const hit=element('span','bc-part bc-destination');
+              hit.dataset.col=p.col+dx;hit.setAttribute('aria-hidden','true');b.append(hit);
+            }
+            buildings.append(b);
+          }
+          undo.disabled=!history.length;
+          bin.disabled=true;
+          // A first tap in the stock can never count as building anything.
+          doneButton.disabled=pieces.length<2;
+          doneButton.classList.toggle('bc-ready',ready);
+          pads.forEach((pad,i)=>pad.style.setProperty('--bc-height',heightAt(i,pieces)));
+        }
+        function showPlan() {
+          shop.dataset.goal=goal;
+          question.voice=constructionVoice[goal];
+          root.querySelector('.ig-question').textContent=buildingGoals[goal].title;
+          plan.replaceChildren();
+          if(goal==='free') {
+            plan.hidden=true;
+          } else {
+            plan.hidden=false;plan.setAttribute('role','img');
+            plan.setAttribute('aria-label',buildingGoals[goal].title+'、つくりかたの れい');
+            const label=element('span','bc-plan-label','おだい');
+            const sample=element('span','bc-sketch');
+            const example=buildingGoals[goal].example;
+            const h=Math.max(...example.map(([,y])=>y))+1;
+            const w=Math.max(...example.map(([x,,s])=>x+blockWidth(s)));
+            sample.style.setProperty('--mini-cols',w);sample.style.setProperty('--mini-rows',h);
+            for(const [x,y,shape] of example) {
+              const brick=woodenShape(shape);
+              brick.style.gridColumn=(x+1)+' / span '+blockWidth(shape);
+              brick.style.gridRow=String(h-y);sample.append(brick);
+            }
+            plan.append(label,sample);
+          }
+          modes.querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-pressed',
+            String((goal==='free')===(btn.dataset.mode==='free'))));
+        }
+        if(age>3){
+          for(const [mode,label,mark] of [['task','おだい','task'],['free','じゆう','free']]){
+            const b=button('bc-mode-'+mode,()=>{
+              const newGoal=mode==='free' ? 'free' : task;
+              if(goal===newGoal)return;
+              deselect();goal=newGoal;showPlan();redraw();speak(constructionVoice[goal]);
+            },label);
+            b.dataset.mode=mode;b.innerHTML=buildingIcon(mark)+'<span>'+label+'</span>';modes.append(b);
+          }
+        }
+        showPlan();redraw();
       }
     };
+    return question;
   }
   const factories = {kana:kanaQuestion, number:numberQuestion, shape:shapeQuestion, memory:memoryQuestion,
     puzzle:puzzleQuestion, search:searchQuestion, blocks:blocksQuestion};
   function voiceLines() {
-    const lines = new Set(Object.values(wordsForVoice));
+    const lines = new Set([...Object.values(wordsForVoice), ...Object.values(constructionVoice)]);
     searchPlaces.forEach(place => place.items.forEach(([,name]) => lines.add(searchVoice(name))));
     for (const [word] of words) {
       if (earlyWords.includes(word)) lines.add(kanaText(word,3,false));
@@ -552,6 +790,112 @@
     return [...lines];
   }
 
+  // Dragging and choosing a piece followed by a destination use the same move.
+  function bindBoardMove(root, signal, {source, target, select, drop}) {
+    let selected = null, gesture = null, over = null, suppressClick = false;
+    const options = {signal};
+    function match(node, selector) {
+      const el = node?.closest?.(selector);
+      return el && root.contains(el) && !el.disabled ? el : null;
+    }
+    function choose(el) {
+      selected = el;
+      select(el);
+    }
+    function highlight(el) {
+      if (el === over) return;
+      over?.classList.remove('ig-drop-over');
+      over = el;
+      el?.classList.add('ig-drop-over');
+    }
+    function release() {
+      if (!gesture) return;
+      const {piece, pointerId, ghost} = gesture;
+      gesture = null;
+      ghost?.remove();
+      piece.classList.remove('ig-move-origin');
+      if (piece.hasPointerCapture(pointerId)) piece.releasePointerCapture(pointerId);
+      highlight(null);
+    }
+    function cancel() {
+      release();
+      choose(null);
+    }
+    function place(zone) {
+      if (!selected || !root.contains(selected) || selected.disabled || !zone) return;
+      if (drop(selected, zone) !== false) choose(null);
+    }
+    root.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0 || gesture) return;
+      suppressClick = false;
+      const piece = match(event.target, source);
+      if (!piece || root.dataset.solved === 'true') return;
+      const box = piece.getBoundingClientRect();
+      gesture = {piece, box, pointerId:event.pointerId, x:event.clientX, y:event.clientY, ghost:null};
+    }, options);
+    window.addEventListener('pointermove', event => {
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const {piece, box, x, y} = gesture;
+      if (!gesture.ghost) {
+        if (Math.hypot(event.clientX - x, event.clientY - y) < 6) return;
+        choose(piece);
+        const ghost = piece.cloneNode(true);
+        ghost.removeAttribute('id');
+        ghost.tabIndex = -1;
+        ghost.inert = true;
+        ghost.setAttribute('aria-hidden','true');
+        ghost.classList.add('ig-carry-ghost');
+        ghost.style.setProperty('--carry-width',box.width + 'px');
+        ghost.style.setProperty('--carry-height',box.height + 'px');
+        root.append(ghost);
+        gesture.ghost = ghost;
+        piece.classList.add('ig-move-origin');
+        if (piece.isConnected) piece.setPointerCapture(event.pointerId);
+      }
+      gesture.ghost.style.transform = 'translate3d(' + (box.left + event.clientX - x) + 'px,' + (box.top + event.clientY - y) + 'px,0)';
+      highlight(match(document.elementFromPoint(event.clientX,event.clientY),target));
+    }, options);
+    window.addEventListener('pointerup', event => {
+      if (!gesture || gesture.pointerId !== event.pointerId) return;
+      const dragging = Boolean(gesture.ghost);
+      const zone = dragging ? match(document.elementFromPoint(event.clientX,event.clientY),target) : null;
+      release();
+      if (dragging) {
+        suppressClick = true;
+        if (zone) place(zone); else choose(null);
+      }
+    }, options);
+    window.addEventListener('pointercancel', event => {
+      if (gesture?.pointerId === event.pointerId) cancel();
+    }, options);
+    window.addEventListener('lostpointercapture', event => {
+      // Touch initially belongs to the artwork under the finger. Its capture
+      // loss is expected when the enclosing piece takes over the drag.
+      if (gesture?.pointerId === event.pointerId && event.target === gesture.piece &&
+          !gesture.piece.hasPointerCapture(event.pointerId)) cancel();
+    }, options);
+    root.addEventListener('click', event => {
+      if (suppressClick && event.detail !== 0) {
+        suppressClick = false;
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+      if (root.dataset.solved === 'true') return;
+      const piece = match(event.target,source);
+      const zone = match(event.target,target);
+      if (selected && zone && selected !== piece) place(zone);
+      else if (piece) choose(piece === selected ? null : piece);
+    }, {capture:true,signal});
+    root.addEventListener('dragstart',e => {if (match(e.target,source)) e.preventDefault();},options);
+    root.addEventListener('contextmenu',e => {if (match(e.target,source)) e.preventDefault();},options);
+    root.addEventListener('keydown',e => {if (e.key === 'Escape') cancel();},options);
+    window.addEventListener('blur', cancel, options);
+    document.addEventListener('visibilitychange', () => {if (document.hidden) cancel();}, options);
+    signal.addEventListener('abort', cancel, {once:true});
+    return cancel;
+  }
+
   let active = null;
   function start({category = 'daily', age = 3, container, speak = () => {}, sfx = () => {}, onAnswer = () => {}, onComplete = () => {}, onExit = () => {}}) {
     if (active) active.destroy();
@@ -567,6 +911,7 @@
     let showing = Boolean(questions[0].reveal);
     let stopped = false;
     let currentUtterance = '';
+    let moveEvents;
     const end = callback => {
       if (stopped) return;
       controller.destroy();
@@ -575,6 +920,7 @@
     const controller = {
       destroy() {
         stopped = true;
+        moveEvents?.abort();
         root.remove();
         if (active === controller) active = null;
       }
@@ -587,6 +933,7 @@
     }
     function render() {
       const q = questions[page];
+      moveEvents?.abort();
       root.replaceChildren();
       root.dataset.subject = q.category;
       root.dataset.solved = 'false';
@@ -645,7 +992,10 @@
       root.append(backdrop,breeze,head,body,actions,foot,festival);
 
       if (q.play) {
-        q.play({root,stage,actions,prompt,miss,advance,finish});
+        q.play({root,stage,actions,prompt,miss,advance,finish,sfx,speak:say,bindMove(handlers) {
+          moveEvents = new AbortController();
+          return bindBoardMove(root,moveEvents.signal,handlers);
+        }});
         say(q.voice);
       } else if (showing) {
         const ready = button('ig-primary',() => {
@@ -691,15 +1041,15 @@
       function clearHint() {
         root.querySelectorAll('.ig-retry,.ig-guided').forEach(card => card.classList.remove('ig-retry','ig-guided'));
       }
-      function miss(choice,right) {
+      function miss(choice,right,spokenHint) {
         if (stopped || done || showing || q !== questions[page]) return;
         mistakes++;
         clearHint();
         sfx('tap');
         choice.classList.add('ig-retry');
         if (mistakes > 1) right.classList.add('ig-guided');
-        status.textContent = mistakes > 1 ? 'ひかる ほうを さわってみよう' : 'もう いちど やってみよう';
-        say(mistakes > 1 ? wordsForVoice.hint : wordsForVoice.retry);
+        status.textContent = spokenHint ? q.prompt : mistakes > 1 ? 'ひかる ほうを さわってみよう' : 'もう いちど やってみよう';
+        say(spokenHint || (mistakes > 1 ? wordsForVoice.hint : wordsForVoice.retry));
         currentUtterance = q.voice;
       }
       function advance(line) {

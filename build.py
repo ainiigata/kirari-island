@@ -10,7 +10,7 @@ images={p.name:uri(p,'image/webp') for p in sorted((app/'assets').glob('*.webp')
 html=(app/'index.html').read_text()
 html=html.replace('href="assets/shell.svg"','href="'+uri(app/'assets/shell.svg','image/svg+xml')+'"')
 html=html.replace('src="assets/shell.svg"','src="'+uri(app/'assets/shell.svg','image/svg+xml')+'"')
-for name in ('island','games','records','ocean'):
+for name in ('island','games','puzzle','blocks','records','ocean'):
     css=(app/(name+'.css')).read_text().replace('assets/voyage.webp',uri(app/'assets/voyage.webp','image/webp'))
     html=html.replace('<link rel="stylesheet" href="'+name+'.css">','<style>\n'+css+'\n</style>')
 html=html.replace('<script src="voice.js"></script>','<script>window.ISLAND_IMAGES='+json.dumps(images,separators=(',',':'))+';window.ISLAND_VOICE_SOURCES='+json.dumps(audio,separators=(',',':'))+';</script>\n<script src="voice.js"></script>')

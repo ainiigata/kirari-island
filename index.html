@@ -188,8 +188,50 @@ html[data-motion=off] .sea-window-swimmers span {animation:none;}
 .reward-name .fish-stars { margin-right:.5em; }
 .reward-card[data-rarity="2"] .reward-creature { filter:drop-shadow(0 0 13px #73efff); }
 .reward-card[data-rarity="3"] .reward-creature { filter:drop-shadow(0 0 19px #ffe675); }
-.reward-chest:not([data-state="open"]):not([data-state="opening"]) .chest-closed { opacity:0; }
-.reward-chest:not([data-state="open"]):not([data-state="opening"])::after { content:"🐚"; position:absolute; inset:8% 0 0; font-size:clamp(5rem,24vw,11rem); filter:drop-shadow(0 8px 8px #16355ca0); pointer-events:none; }
+
+.reward-actions[hidden] { display:none; }
+
+.reward-shell,.reward-ripples,.reward-bubbles { position:absolute; pointer-events:none; }
+.reward-shell { z-index:4; inset:8% 0 0; font-size:clamp(5rem,24vw,11rem); filter:drop-shadow(0 8px 8px #16355ca0); }
+.reward-chest .chest-closed { visibility:hidden; }
+.reward-chest[data-state="open"] .reward-shell { opacity:0; }
+.reward-ripples,.reward-bubbles { z-index:3; left:50%; top:56%; }
+.reward-ripples i,.reward-bubbles i { display:block; position:absolute; border-radius:50%; opacity:0; }
+.reward-ripples i { width:140px; aspect-ratio:1; border:3px solid var(--burst-color); box-shadow:0 0 10px var(--burst-color); }
+.reward-bubbles i { width:13px; height:13px; border:1px solid #fff; background:radial-gradient(circle at 35% 28%,white 0 9%,var(--burst-color) 32%,#c9fff225 72%); }
+.reward-card { --burst-color:#ffe6b5; }
+.reward-card[data-rarity="2"] { --burst-color:#9ef9ff; }
+.reward-card[data-rarity="3"] { --burst-color:#ffe45b; }
+.reward-name .fish-stars span { display:inline-block; }
+@media(prefers-reduced-motion:no-preference){
+  html:not([data-motion=off]) .reward-chest[data-state="opening"] .reward-shell { animation:reward-shell-open .7s ease-out both; }
+  html:not([data-motion=off]) .reward-chest[data-state="opening"] .reward-ripples i { animation:reward-ring .84s .42s ease-out both; }
+  html:not([data-motion=off]) .reward-chest[data-state="opening"] .reward-ripples i:nth-child(2) { animation-delay:.58s; }
+  html:not([data-motion=off]) .reward-chest[data-state="opening"] .reward-bubbles i { animation:reward-bubble .84s var(--pop-delay) ease-out both; }
+  html:not([data-motion=off]) .reward-chest[data-state="opening"] .reward-creature { animation-duration:1.35s; }
+  html:not([data-motion=off]) .reward-name .fish-stars span { animation:reward-star .36s var(--star-delay) cubic-bezier(.24,.76,.44,1.3) both; }
+}
+@keyframes reward-shell-open {
+  0%,29% {transform:scale(.96) rotate(-9deg);}
+  18%,43% {transform:scale(1.08) rotate(9deg);}
+  63% {transform:scale(1.23);opacity:1;}
+  to {transform:translateY(18px) scale(.65);opacity:0;}
+}
+@keyframes reward-ring {
+  from {opacity:.9;transform:translate(-50%,-50%) scale(.16);}
+  to {opacity:0;transform:translate(-50%,-50%) scale(1.75);}
+}
+@keyframes reward-bubble {
+  0% {opacity:0;transform:scale(.2);}
+  22% {opacity:.95;}
+  80% {opacity:.7;}
+  to {opacity:0;transform:translate(var(--pop-x),var(--pop-y)) scale(1.35);}
+}
+@keyframes reward-star {
+  0% {opacity:0;transform:translateY(6px) scale(.4);}
+  65% {opacity:1;transform:translateY(-3px) scale(1.29);}
+  to {opacity:1;transform:none;}
+}
 
 </style>
 <style>
@@ -622,9 +664,33 @@ html[data-motion="off"] .ig-festival {display:none;}
 .ig-extra-key:nth-child(3n) {background:#eed5ff;}
 .ig-extra-key.ig-note-lit,.ig-sort-piece[aria-pressed="true"] { background:#ffcb45; outline:3px solid #9e4a18; }
 .ig-extra-score { text-align:center; margin-bottom:.5rem; color:#9a5003; font-size:1.5rem; }
-.ig-sort-piece {touch-action:none;}
+.ig-game button.ig-sort-piece {touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;}
 .ig-sort-bin { min-width:4.4rem; min-height:4.4rem; }
 .ig-sort-bin small {display:block; min-height:1em; font-size:1rem;}
+
+.ig-game[data-subject="maze"] .ig-stage,
+.ig-game[data-subject="rhythm"] .ig-stage,
+.ig-game[data-subject="sort"] .ig-stage { background:#fff9eae8; border-radius:22px; padding:10px; }
+.ig-mini-maze { touch-action:none; background:linear-gradient(135deg,#fbde9b,#f4ba76 62%,#72e5e7); box-shadow:0 6px 0 #265164,0 10px 24px #235a7460; }
+.ig-maze-bag { text-align:center; min-height:1.45em; color:#86644f; letter-spacing:.16em; }
+.ig-maze-cell { border-color:#267868; }
+.ig-maze-cell[data-trail="true"] { background:#fff1b5; }
+.ig-maze-cell[aria-current="true"] { background:#ffe36b; text-shadow:0 2px 3px #97661945; }
+.ig-rhythm-cue { text-align:center; font-size:1.85rem; }
+.ig-extra-score { display:flex; gap:.35rem; justify-content:center; }
+.ig-rhythm-beat { display:grid; place-items:center; width:2.25rem; height:2.25rem; border:2px dashed #b59bce; border-radius:.65rem; background:#fff3fb; }
+.ig-rhythm-beat[data-played="true"] { border:2px solid #66ae9c; background:#d8ffdb; }
+.ig-rhythm-beat[data-lit="true"] { border:2px solid #e29319; background:#ffe157; box-shadow:0 0 12px #ffab48; }
+.ig-game[data-subject="rhythm"] .ig-extra-key { min-width:clamp(3.5rem,18vw,5rem); min-height:clamp(3.5rem,18vw,5rem); }
+.ig-game[data-subject="rhythm"] .ig-note-lit { transform:translateY(-4px) scale(1.09); box-shadow:0 6px 0 #c26938,0 0 14px #ffe58e; }
+.ig-sort-tray { min-height:3.8rem; align-items:center; }
+.ig-sort-piece { display:grid; place-items:center; width:3.25rem; }
+.ig-sort-piece img { width:2.5rem; height:2.5rem; object-fit:contain; pointer-events:none; }
+.ig-sort-bin { position:relative; display:grid; justify-items:center; align-content:start; min-width:clamp(4rem,22vw,6.3rem); min-height:5rem; border:3px solid #fff3c6; background:repeating-linear-gradient(85deg,#fff3c640 0 3px,transparent 3px 8px),var(--basket-tone)!important; box-shadow:0 5px 0 #836249; }
+.ig-bin-marker { display:grid; place-items:center; width:2.15rem; height:2.15rem; border-radius:50%; background:#fff9db; border:2px solid #95674680; font-size:1.2rem; pointer-events:none; }
+.ig-bin-items { display:flex!important; flex-wrap:wrap; justify-content:center; gap:1px; pointer-events:none; }
+.ig-sorted-item { display:inline-block; animation:ig-sort-drop .3s ease-out both; }
+@keyframes ig-sort-drop { from { transform:translateY(-15px) scale(1.3); } }
 
 </style>
 <style>
@@ -1071,6 +1137,35 @@ html[data-motion=off] .oc-view *, html[data-motion=off] .oc-view *::before {
 .oc-being[data-rarity="3"] .oc-portrait { filter:drop-shadow(0 0 8px #ffe467); }
 .fish-stars { display:inline-block; color:#ffe265; text-shadow:0 1px 2px #64440a; white-space:nowrap; letter-spacing:.09em; }
 .oc-swim-stars { position:absolute; left:50%; bottom:0; transform:translateX(-50%); line-height:1; font-size:clamp(.65rem,2.4cqw,1rem); pointer-events:none; }
+
+.oc-meal-source { visibility:hidden; }
+.oc-meal-fish {
+  z-index:119; position:absolute; pointer-events:none;
+  transform:translate(-50%,-50%); aspect-ratio:1.24;
+}
+.oc-meal-portrait { position:relative; width:100%; height:100%; transform:scaleX(var(--meal-facing)); }
+.oc-meal-mouth {
+  position:absolute; right:9%; top:49%; width:12%; height:13%;
+  background:#71324b; border:2px solid #fff1d2; border-radius:50%;
+  transform:scaleY(.08); opacity:0;
+}
+.oc-chewing .oc-meal-mouth { animation:oc-bite .24s ease-in-out 3; }
+.oc-chewing .oc-meal-portrait { animation:oc-nibble .24s ease-in-out 3; }
+.oc-food > span { display:inline-block; transition:scale .15s; }
+.oc-meal-bubble {
+  position:absolute; left:50%; top:50%; font-style:normal; color:white;
+  animation:oc-meal-pop .7s ease-out both;
+}
+@keyframes oc-nibble {
+  40% { transform:scaleX(var(--meal-facing)) translateX(9px) rotate(-5deg) scale(1.08,.94); }
+}
+@keyframes oc-bite {
+  25%,55% { opacity:1; transform:scaleY(1); }
+}
+@keyframes oc-meal-pop {
+  from { transform:translate(-50%,-40%) scale(.65); }
+  to { transform:translate(calc(-50% + var(--bite-offset)),-250%) scale(1.45); opacity:.1; }
+}
 
 </style>
 <!--
@@ -2336,25 +2431,27 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
       }
     }
     carve(0);
+    const goal = links.length - 1;
+    function route(index, from = -1) {
+      if (index === goal) return [index];
+      for (const next of links[index]) {
+        if (next === from) continue;
+        const rest = route(next,index);
+        if (rest) return [index,...rest];
+      }
+    }
+    const path = route(0);
+    const shells = new Set(path.slice(1,-1).filter((_,i)=>i % 3 === 0));
     const voice = 'となりの みちを さわって、かめを うみへ つれていこう。';
     return {category:'maze', art:'search', prompt:'かめを うみへ！', voice, skill:'空間認識と経路探索', answer:'海に到着',
       play({stage,finish,miss,sfx}) {
-        let current = 0;
-        const goal = links.length-1;
+        let current = 0, finger = null;
+        const visitedCells = new Set([0]);
         const board = element('div','ig-mini-maze');
         board.style.setProperty('--size',size);
         const cells = links.map((paths,index) => {
-          const cell = button('ig-maze-cell',() => {
-            if (current === index) return;
-            if (!links[current].includes(index)) {
-              miss(cell,cells[links[current][0]],'つながった みちを さわってね。');
-              return;
-            }
-            current = index;
-            paint();
-            if (index === goal) finish(cell);
-            else sfx('tap');
-          },(index === goal ? 'うみ、' : '')+(Math.floor(index/size)+1)+'だん '+(index%size+1)+'ばん');
+          const cell = button('ig-maze-cell',() => move(index,true),(index === goal ? 'うみ、' : '')+(Math.floor(index/size)+1)+'だん '+(index%size+1)+'ばん');
+          cell.dataset.cell = index;
           const sides = {top:index-size,bottom:index+size,left:index-1,right:index+1};
           for (const [side,next] of Object.entries(sides)) {
             const wraps = side==='left' && index%size===0 || side==='right' && index%size===size-1;
@@ -2362,25 +2459,56 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
           }
           return cell;
         });
+        function move(index, deliberate) {
+          if (current === goal || current === index) return;
+          if (!links[current].includes(index)) {
+            if (deliberate) miss(cells[index],cells[links[current][0]],'つながった みちを さわってね。');
+            return;
+          }
+          current = index;
+          visitedCells.add(index);
+          const collected = shells.has(index) && !found.has(index);
+          if (collected) found.add(index);
+          paint();
+          if (index === goal) finish(cells[index]);
+          else sfx(collected ? 'shellBeat' : 'tap');
+        }
+        const found = new Set();
+        const bag = element('div','ig-maze-bag');
         function paint() {
+          bag.textContent = '🐚 '.repeat(found.size) + '○ '.repeat(shells.size-found.size);
           cells.forEach((cell,index) => {
             cell.dataset.near = links[current].includes(index);
-            cell.textContent = index===current ? '🐢' : index===goal ? '🌊' : '';
+            cell.dataset.trail = visitedCells.has(index);
+            cell.textContent = index===current ? '🐢' : index===goal ? '🌊' : shells.has(index) && !found.has(index) ? '🐚' : '';
             cell.setAttribute('aria-current',String(index===current));
           });
         }
         board.append(...cells);
-        stage.append(board);
+        board.addEventListener('pointerdown',event=>{
+          if (!event.isPrimary || Number(event.target.dataset.cell)!==current || current===goal) return;
+          finger = event.pointerId;
+          board.setPointerCapture(finger);
+        });
+        board.addEventListener('pointermove',event=>{
+          if (finger!==event.pointerId) return;
+          const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest('.ig-maze-cell');
+          if (board.contains(cell)) move(Number(cell.dataset.cell),false);
+        });
+        board.addEventListener('lostpointercapture',()=>{finger=null;});
+        stage.append(bag,board);
         paint();
       }};
   }
 
   function rhythmQuestion(age) {
-    const pads = ['🐚','🐟','🐬'];
+    const pads = ['🥁','🪇','🔔'];
     const beats = Array.from({length:age-1}, () => Math.floor(Math.random()*(age===3 ? 2 : 3)));
     return {category:'rhythm', art:'number', prompt:'おとを まねしよう', voice:'きいてから、おなじ じゅんばんに ならしてね。', skill:'聴覚と順序の記憶', answer:beats.map(i=>pads[i]).join(''),
       play({stage,actions,finish,miss,root,sfx}) {
-        let step = 0, playing = false;
+        let step = 0, playing = false, turn = -1;
+        const cue = element('div','ig-rhythm-cue','👂');
+        cue.setAttribute('aria-hidden','true');
         const notes = ['shellBeat','fishBeat','dolphinBeat'];
         const row = element('div','ig-extra-row');
         const score = element('div','ig-extra-score');
@@ -2396,7 +2524,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
             step++;
             paint();
             if (step === beats.length) finish(key);
-          },['かいがら','さかな','いるか'][i]);
+          },['たいこ','マラカス','すず'][i]);
           key.textContent = face;
           key.disabled = true;
           return key;
@@ -2408,8 +2536,11 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
           keys.forEach(key=>key.disabled=true);
           step = 0;
           paint();
-          for (const i of beats) {
+          cue.textContent='👂';
+          for (const [index,i] of beats.entries()) {
             if (!root.isConnected) return;
+            turn=index;
+            paint();
             keys[i].classList.add('ig-note-lit');
             sfx(notes[i]);
             await new Promise(resolve=>setTimeout(resolve,400));
@@ -2417,23 +2548,34 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
             await new Promise(resolve=>setTimeout(resolve,170));
           }
           playing = false;
+          turn=-1;
+          cue.textContent='🎶';
+          paint();
           if (!root.isConnected) return;
           listen.disabled = false;
+          listen.textContent='🔊 もういちど きく';
           keys.forEach(key=>key.disabled=false);
         });
         listen.textContent = '🔊 おとを きく';
-        function paint(){score.textContent = '★'.repeat(step)+'☆'.repeat(beats.length-step);}
+        function paint(){
+          score.replaceChildren(...beats.map((beat,i)=>{
+            const mark=element('span','ig-rhythm-beat',i < step || i===turn ? pads[beat] : '♪');
+            mark.dataset.lit=String(i===turn);
+            mark.dataset.played=String(i < step);
+            return mark;
+          }));
+        }
         row.append(...keys);
-        stage.append(score,row);
+        stage.append(cue,score,row);
         actions.append(listen);
         paint();
       }};
   }
 
   function sortQuestion(age) {
-    const sets = [['🍎','🍌','🍇'],['🐠','🐙','🐬'],['🚗','🚲','🚂']];
-    const names = ['くだもの','うみの なかま','のりもの'];
-    const groups = shuffle([0,1,2]).slice(0,age===3 ? 2 : 3);
+    const sets = [['🍎','🍌','🍇','🍓'],['🐠','🐙','🐬','🐢'],['🚗','🚲','🚂','🚌'],['🧦','👕','👗','👟'],['🌷','🌻','🌼','🌹']];
+    const names = ['くだもの','うみの なかま','のりもの','みにつける もの','おはな'];
+    const groups = shuffle([0,1,2,3,4]).slice(0,age===3 ? 2 : 3);
     const items = shuffle(groups.flatMap(group=>shuffle(sets[group]).slice(0,age-2).map(face=>({face,group}))));
     const voice = 'えを えらんで、なかまの かごに いれよう。';
     return {category:'sort', art:'shape', prompt:'どの かごに いれる？', voice, skill:'意味による仲間分け', answer:'全部の絵を仲間分け',
@@ -2444,13 +2586,16 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
         items.forEach(({face,group}) => {
           const piece = button('ig-extra-key ig-sort-piece',()=>{},face);
           piece.dataset.group = group;
-          piece.textContent = face;
+          const picture=window.KirariProps?.image(face,face);
+          piece.append(picture || document.createTextNode(face));
+          piece.dataset.face=face;
           tray.append(piece);
         });
         groups.forEach(group=>{
           const bin = button('ig-extra-key ig-sort-bin',()=>{},names[group]+'の かご');
           bin.dataset.group = group;
-          bin.append(element('span','','🧺'+sets[group][0]),element('small','ig-bin-items'));
+          bin.style.setProperty('--basket-tone',['#ff8d86','#55cfd4','#f0be51','#b79eff','#9adb83'][group]);
+          bin.append(element('span','ig-bin-marker',sets[group][0]),element('small','ig-bin-items'));
           bins.append(bin);
         });
         stage.append(tray);
@@ -2462,7 +2607,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
               miss(bin,bins.querySelector('[data-group="'+piece.dataset.group+'"]'),'おなじ なかまを さがしてね。');
               return false;
             }
-            bin.querySelector('small').textContent += piece.textContent;
+            const item=element('span','ig-sorted-item',piece.dataset.face);
+            bin.querySelector('small').append(item);
             piece.remove();
             if (--remaining === 0) finish(bin);
             else sfx('tap');
@@ -2956,6 +3102,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const nav = root.querySelector('.oc-nav');
     const status = root.querySelector('.oc-selected');
     const feed = root.querySelector('.oc-feed');
+    let cancelMeal = null;
     feed.disabled = members.length === 0;
     feed.onclick = () => {
       const targets = [...swimmers.querySelectorAll('.oc-being')];
@@ -2966,43 +3113,75 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
       targets.forEach(el => el.setAttribute('aria-pressed',String(el === target)));
       showSelected();
       feed.disabled = true;
-      const food = document.createElement('span');
+      const food = document.createElement('div');
       food.className = 'oc-food';
       food.setAttribute('aria-hidden','true');
-      food.textContent = '🦐';
-      water.append(food);
-      const start = performance.now();
+      const portion = document.createElement('span');
+      portion.textContent = '🦐';
+      food.append(portion);
+      const actor = document.createElement('div');
+      actor.className = 'oc-meal-fish';
+      actor.setAttribute('aria-hidden','true');
+      const portrait = document.createElement('div');
+      portrait.className = 'oc-meal-portrait';
+      portrait.innerHTML = art(members[selectedIndex].id) + '<i class="oc-meal-mouth"></i>';
+      actor.append(portrait);
+      const frame = water.getBoundingClientRect();
+      const fish = target.getBoundingClientRect();
+      const startX = fish.left + fish.width/2 - frame.left;
+      const startY = fish.top + fish.height/2 - frame.top;
+      const direction = startX <= frame.width/2 ? 1 : -1;
+      const endX = frame.width*(direction === 1 ? .37 : .63);
+      const endY = frame.height*.46;
+      actor.style.setProperty('--meal-facing',direction);
+      actor.style.width = Math.min(frame.width*.38, Math.max(95,fish.width*1.55)) + 'px';
+      actor.style.left = endX + 'px';
+      actor.style.top = endY + 'px';
+      food.style.left = (endX + direction * parseFloat(actor.style.width)*.37) + 'px';
+      food.style.top = endY + 'px';
+      water.append(actor,food);
+      target.classList.add('oc-meal-source');
       const motion = document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function swim(now) {
-        if (!root.isConnected) return;
-        if (!target.isConnected) {
-          food.remove();
-          feed.disabled = false;
-          return;
-        }
-        const progress = motion ? Math.min(1,(now-start)/700) : 1;
-        const frame = water.getBoundingClientRect();
-        const fish = target.getBoundingClientRect();
-        food.style.left = (fish.left + fish.width/2 - frame.left) + 'px';
-        food.style.top = (26 + (fish.top + fish.height/2 - frame.top - 26)*progress) + 'px';
-        if (progress < 1) {
-          requestAnimationFrame(swim);
-          return;
-        }
-        food.textContent = '💗';
-        target.classList.add('oc-fed');
-        sfx('correct');
-        const reaction = document.createElement('span');
-        reaction.textContent = '　もぐもぐ！';
+      function clean() {
+        reaction.remove();
+        actor.remove();
+        food.remove();
+        target.classList.remove('oc-meal-source');
+        feed.disabled = false;
+        if (cancelMeal === clean) cancelMeal = null;
+      }
+      cancelMeal = clean;
+      const reaction = document.createElement('span');
+      reaction.textContent = '　もぐもぐ！';
+      const enter = actor.animate([
+        {transform:`translate(-50%,-50%) translate(${startX-endX}px,${startY-endY}px) scale(.68)`},
+        {transform:'translate(-50%,-50%) rotate(-5deg) scale(1.04)',offset:.83},
+        {transform:'translate(-50%,-50%) scale(1)'}
+      ], {duration:motion ? 620 : 0,easing:'ease-out'});
+      if (motion) portion.animate([{transform:'translateY(-110px)',opacity:.3},{transform:'translateY(0)',opacity:1}],{duration:620});
+      enter.finished.then(() => {
+        if (!actor.isConnected) return;
+        actor.classList.add('oc-fed');
+        actor.classList.toggle('oc-chewing',motion);
         status.append(reaction);
+        for (let bite=0;bite<3;bite++) {
+          setTimeout(() => {
+            if (!actor.isConnected) return;
+            sfx('tap');
+            portion.style.scale = String(1-(bite+1)*.28);
+            const bubble=document.createElement('i');
+            bubble.className='oc-meal-bubble';
+            bubble.textContent=bite===2 ? '💗' : '◌';
+            bubble.style.setProperty('--bite-offset',(bite-1)*20+'px');
+            food.append(bubble);
+            if(bite===2) portion.hidden=true;
+          },motion ? bite*240 : 0);
+        }
         setTimeout(() => {
           reaction.remove();
-          food.remove();
-          target.classList.remove('oc-fed');
-          feed.disabled = false;
-        },650);
-      }
-      requestAnimationFrame(swim);
+          clean();
+        },motion ? 1270 : 650);
+      }).catch(clean);
     };
     root.querySelector('.oc-count').textContent = 'うみの なかま　' + members.length.toLocaleString('ja-JP') + ' ひき';
     root.querySelector('.oc-back').onclick = () => onClose?.();
@@ -3071,6 +3250,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     function changeBay(next) {
       if (next < 0 || next >= pages || next === current) return;
       const forward = next > current;
+      cancelMeal?.();
       current = next;
       selectedIndex = -1;
       draw();
@@ -3250,10 +3430,16 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     saveEntry(item);
     return item.speciesId;
   }
-  function getResidents() {
+  function completedOutings() {
     return entries().filter(item => item.finished !== null)
       .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id))
-      .map(item => item.speciesId);
+  }
+  function rewardFor(id) {
+    const item = id ? entryById(id) : completedOutings().at(-1);
+    return item?.finished != null ? item : null;
+  }
+  function getResidents() {
+    return completedOutings().map(item => item.speciesId);
   }
   function getSummary() {
     const all = entries();
@@ -3464,7 +3650,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const actions = node('div','kr-actions'); actions.append(download,restore,fileInput);
     card.append(actions,node('p','kr-small','前のバージョンのシールも、集めた枚数ぶん海の仲間になります。同じ記録を読み直しても、仲間は重複しません。'),status); panel.append(card);
   }
-  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,getSummary,getResidents,renderParents});
+  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,rewardFor,getSummary,getResidents,renderParents});
 })();
 
 </script>
@@ -3510,14 +3696,17 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   const main = document.querySelector('#main');
   const gate = document.querySelector('#parent-gate');
   let screen = 'home', gameControl = null, soundContext, gateAnswer, noticeTimer;
-  let reward, rewardCategory, utterance = null;
+  let reward, utterance = null;
   let chestTimer;
   let effectBus;
   const chimes = {
-    shellBeat:[[440,0,.26,.17]], fishBeat:[[659,0,.26,.17]], dolphinBeat:[[988,0,.26,.17]],
+    shellBeat:[[147,0,.15,.26],[98,.016,.19,.16]],
+    fishBeat:[[760,0,.055,.12],[1250,.028,.055,.12],[940,.062,.08,.12]],
+    dolphinBeat:[[988,0,.29,.17],[1760,.014,.34,.08]],
     tap: [[698.5,0,.085,.035]],
     correct: [[784,0,.23,.048],[988,.09,.25,.042],[1318,.19,.30,.038]],
     complete: [[523,0,.23,.040],[659,.07,.23,.041],[784,.14,.27,.041],[1047,.24,.32,.049],[1319,.32,.34,.032]],
+    rareReveal:[[392,0,.35,.055],[523,.19,.32,.052],[659,.34,.30,.045],[784,.51,.33,.046],[1047,.71,.40,.054],[1319,.91,.37,.047],[1568,1.10,.46,.043]],
     reveal: [[587,0,.18,.033],[740,.07,.18,.035],[880,.14,.21,.036],[1175,.24,.30,.046],[1480,.31,.36,.032]]
   };
 
@@ -3588,21 +3777,21 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     document.documentElement.dataset.motion=s.motion?'on':'off';
     if(!s.sound){stopVoice();quietEffects();}
   }
-  function navigate(next,{push=true}={}){
+  function navigate(next,{push=true,state=null}={}){
     if(gameControl?.destroy) gameControl.destroy();
     if(screen==='ocean') sea.unmount();
     clearTimeout(chestTimer);quietEffects();
     gameControl=null; stopVoice(); screen=next;
     if(push && location.hash!=='#'+next){
-      try{history.pushState(null,'','#'+next);}catch{}
+      try{history.pushState(state,'','#'+next);}catch{}
     }
     for(const t of document.querySelectorAll('.head-tab')){
       const selected=t.dataset.go===next;t.classList.toggle('selected',selected);
       if(selected)t.setAttribute('aria-current','page');else t.removeAttribute('aria-current');
     }
     document.body.dataset.screen=next;
-    document.querySelector('.island-tabs').hidden=next==='game';
-    document.querySelector('#open-parents').hidden=next==='game';
+    document.querySelector('.island-tabs').hidden=next==='game'||next==='reward';
+    document.querySelector('#open-parents').hidden=next==='game'||next==='reward';
     main.className=''; main.replaceChildren();
     window.scrollTo(0,0);main.focus({preventScroll:true});
   }
@@ -3626,13 +3815,15 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const id=records.begin(category);let finished=false;
     gameControl=IslandGames.start({category,age:records.getSettings().age,container:main,speak,sfx,onExit:()=>home(),
       onAnswer(info){records.answer(id,info);},
-      onComplete(){if(finished)return;finished=true; reward=records.finish(id);rewardCategory=category;showReward();}
+      onComplete(){if(finished)return;finished=true; records.finish(id);showReward(id);}
     });
   }
-  function showReward(){
-    navigate('reward');main.className='reward-home';
+  function showReward(id,{push=true,opened=false}={}){
+    const outing=records.rewardFor(id);
+    if(!outing){home({push:false});return;}
+    reward=outing.speciesId;
+    navigate('reward',{push,state:{id:outing.id,opened}});main.className='reward-home';
     const creature=sea.catalog.find(item=>item.id===reward);
-    if(!creature){home();return;}
     const name=creature.name;
     const card=document.createElement('section');card.className='reward-card';
     card.setAttribute('aria-labelledby','treasure-heading');
@@ -3642,12 +3833,15 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
         '<h1 id="treasure-heading">'+icon('sparkle')+'かいがら ガチャ！'+icon('sparkle')+'</h1>'+
         '<button type="button" class="reward-chest" aria-label="かいがらを あける">'+
           '<span class="reward-aura" aria-hidden="true"></span>'+
+          '<span class="reward-shell" aria-hidden="true">🐚</span>'+
+          '<span class="reward-ripples" aria-hidden="true"><i></i><i></i></span>'+
+          '<span class="reward-bubbles" aria-hidden="true"></span>'+
           '<img class="chest-open" alt=""><img class="chest-closed" alt="">'+
           '<span class="reward-creature" aria-hidden="true">'+sea.art(reward)+'</span>'+
           '<span class="reward-sparks" aria-hidden="true"></span>'+
           '<span class="reward-replay" aria-hidden="true">🐚</span>'+
         '</button>'+
-        '<p class="reward-name"></p>'+
+        '<p class="reward-name" role="status"></p>'+
       '</div>'+
       '<div class="reward-footer"><div class="reward-actions">'+
         '<button class="ocean-button" type="button" data-go="ocean">'+icon('fish')+'うみに あいにいく</button>'+
@@ -3660,14 +3854,34 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const copies = records.getResidents().filter(id => id === reward).length;
     card.dataset.rarity = creature.rarity;
     const result = card.querySelector('.reward-name');
+    const actions=card.querySelector('.reward-actions');
+    actions.hidden=true;
     result.textContent = '🐚 あけてみよう';
     function revealResult(){
+      actions.hidden=false;
+      chest.setAttribute('aria-label','なまえを もういちど きく');
       result.replaceChildren();
       const stars = document.createElement('strong');
       stars.className = 'fish-stars';
-      stars.textContent = '★'.repeat(creature.rarity);
+      for(let i=0;i<creature.rarity;i++){
+        const star=document.createElement('span');
+        star.textContent='★';
+        star.style.setProperty('--star-delay',(i*160)+'ms');
+        star.setAttribute('aria-hidden','true');
+        stars.append(star);
+      }
       stars.setAttribute('aria-label','ほし '+creature.rarity+'つ');
       result.append(stars,document.createTextNode(name + (copies > 1 ? ' · '+copies+'ひきめ' : '')));
+    }
+    const bubbles=card.querySelector('.reward-bubbles');
+    const bubbleCount=creature.rarity===3 ? 16 : creature.rarity===2 ? 12 : 8;
+    for(let i=0;i<bubbleCount;i++){
+      const bubble=document.createElement('i');
+      const angle=(i+.45)*Math.PI*2/bubbleCount;
+      bubble.style.setProperty('--pop-x',(Math.cos(angle)*(95+i%3*14))+'px');
+      bubble.style.setProperty('--pop-y',(Math.sin(angle)*(80+i%4*13)-24)+'px');
+      bubble.style.setProperty('--pop-delay',(360+i%4*80)+'ms');
+      bubbles.append(bubble);
     }
     const sparks=card.querySelector('.reward-sparks');
     for(const [i,angle] of [-166,-145,-124,-103,-81,-60,-39,-17,5].entries()){
@@ -3677,20 +3891,25 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
       spark.style.setProperty('--spark-y',(Math.sin(angle*Math.PI/180)*distance).toFixed(1)+'%');
       spark.style.setProperty('--spark-tilt',angle+'deg');sparks.append(spark);
     }
-    function openChest(replay){
-      if(replay && chest.dataset.state==='opening') return;
+    function openChest(){
+      if(chest.dataset.state==='opening') return;
+      if(chest.dataset.state==='open'){speak(name);return;}
+      try{history.replaceState({id:outing.id,opened:true},'');}catch{}
       clearTimeout(chestTimer);
       const motion=records.getSettings().motion && !window.matchMedia('(prefers-reduced-motion:reduce)').matches;
       chest.dataset.state=motion?'opening':'open';
-      if(motion) chestTimer=setTimeout(()=>{chest.dataset.state='open';revealResult();},960);
-      else revealResult();
-      sfx('reveal');speak(name);
+      function showCatch(){chest.dataset.state='open';revealResult();speak(name);}
+      sfx(creature.rarity===3 ? 'rareReveal' : 'reveal');
+      if(motion) chestTimer=setTimeout(showCatch,1360);
+      else showCatch();
     }
-    chest.addEventListener('click',()=>openChest(true));
+    chest.addEventListener('click',openChest);
     const prompts={kana:'おへやに あるものの なまえを いってみよう。',number:'おうちの スプーンを かぞえてみよう。',memory:'きょう みつけたものを おはなししよう。',daily:'おうちで まるいものを さがしてみよう。',shape:'おうちで まるいものを さがしてみよう。',puzzle:'おうちで まるいものを さがしてみよう。',search:'きょう みつけたものを おはなししよう。',blocks:'おうちの つみきも つんでみよう。'};
-    const suggestion=card.querySelector('.offline-play');suggestion.textContent=prompts[rewardCategory] || 'おうちでも あそんでみよう。';
-    const listen=document.createElement('button');listen.type='button';listen.className='section-audio tip-audio';listen.setAttribute('aria-label','おうちでの遊びを聞く');listen.innerHTML=icon('sound');listen.onclick=()=>speak(prompts[rewardCategory] || 'おうちでも あそんでみよう。');suggestion.append(listen);
-    main.append(card);paintIcons(main);speak('かいがらを さわって、なかまに あおう。');
+    const suggestion=card.querySelector('.offline-play');suggestion.textContent=prompts[outing.category] || 'おうちでも あそんでみよう。';
+    const listen=document.createElement('button');listen.type='button';listen.className='section-audio tip-audio';listen.setAttribute('aria-label','おうちでの遊びを聞く');listen.innerHTML=icon('sound');listen.onclick=()=>speak(prompts[outing.category] || 'おうちでも あそんでみよう。');suggestion.append(listen);
+    main.append(card);paintIcons(main);
+    if(opened){chest.dataset.state='open';revealResult();}
+    else speak('かいがらを さわって、なかまに あおう。');
   }
   function ocean(options,focusId){
     navigate('ocean',options);main.className='ocean-area';
@@ -3736,7 +3955,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   function restoreView(){
     if(gate.open)gate.close();
     const isOcean=['#ocean','#book'].includes(location.hash);
-    if(isOcean)ocean({push:false});else home({push:false});
+    if(location.hash==='#reward')showReward(history.state?.id,{push:false,opened:history.state?.opened===true});
+    else if(isOcean)ocean({push:false});else home({push:false});
     if(location.hash && location.hash!=='#'+screen){try{history.replaceState(null,'','#'+screen);}catch{}}
   }
   window.addEventListener('popstate',restoreView);

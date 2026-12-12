@@ -58,12 +58,11 @@ body[data-screen=reward] {
   background:repeating-conic-gradient(from 0deg,transparent 0 15deg,#ffe794bb 16deg 27deg,transparent 29deg 45deg);
   mask-image:radial-gradient(circle,#000 12%,#000a 36%,transparent 72%);
 }
-.reward-chest .chest-open,.reward-chest .chest-closed {
+.reward-chest .chest-open {
   position:absolute;left:50%;bottom:0;width:auto;height:67%;max-width:78%;
   transform:translateX(-50%);object-fit:contain;
   filter:drop-shadow(0 8px 5px #54361f45);transform-origin:50% 95%;
 }
-.reward-chest .chest-closed {opacity:0;}
 .reward-creature {
   position:absolute;display:grid;place-items:center;left:50%;top:1.5%;
   width:clamp(108px,16.1vw,167px);aspect-ratio:1;transform:translateX(-50%) rotate(-5deg);
@@ -101,11 +100,6 @@ body[data-screen=reward] {
   font-size:.91rem;line-height:1.6;color:#596956;
 }
 .reward-card .tip-audio {min-width:44px;min-height:44px;justify-content:center;color:#537b68;}
-@keyframes treasure-lid {
-  0%,21% {opacity:1;transform:translateX(-50%) rotate(-3deg);}
-  13% {transform:translateX(-50%) rotate(3deg) scale(1.03);}
-  33%,100% {opacity:0;transform:translateX(-50%) rotate(0);}
-}
 @keyframes treasure-open {
   0%,20% {opacity:0;transform:translateX(-50%) scale(.89);}
   34% {opacity:1;transform:translateX(-50%) scale(1.06);}
@@ -128,7 +122,6 @@ body[data-screen=reward] {
   100% {transform:translate(-50%,-50%) rotate(0) scale(1);}
 }
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-motion=off]) .reward-chest[data-state=opening] .chest-closed {animation:treasure-lid .86s ease-out both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .chest-open {animation:treasure-open .86s ease-out both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-creature {animation:treasure-prize .9s cubic-bezier(.22,.75,.3,1) both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-sparks i {animation:treasure-spark .9s ease-out both;}
@@ -193,7 +186,7 @@ html[data-motion=off] .sea-window-swimmers span {animation:none;}
 
 .reward-shell,.reward-ripples,.reward-bubbles { position:absolute; pointer-events:none; }
 .reward-shell { z-index:4; inset:8% 0 0; font-size:clamp(5rem,24vw,11rem); filter:drop-shadow(0 8px 8px #16355ca0); }
-.reward-chest .chest-closed { visibility:hidden; }
+.reward-chest:not([data-state="open"]) .reward-replay { display:none; }
 .reward-chest[data-state="open"] .reward-shell { opacity:0; }
 .reward-ripples,.reward-bubbles { z-index:3; left:50%; top:56%; }
 .reward-ripples i,.reward-bubbles i { display:block; position:absolute; border-radius:50%; opacity:0; }
@@ -231,6 +224,19 @@ html[data-motion=off] .sea-window-swimmers span {animation:none;}
   0% {opacity:0;transform:translateY(6px) scale(.4);}
   65% {opacity:1;transform:translateY(-3px) scale(1.29);}
   to {opacity:1;transform:none;}
+}
+
+.pending-catch {margin-top:1rem;border-color:#a55a32;background:#bb7241;box-shadow:0 4px 0 #914d2c;}
+.pending-catch:hover {background:#a86439;}
+
+@media (min-width:576px) and (max-width:800px) {
+  .harbor-row {flex-wrap:wrap;row-gap:0;padding-top:6px;}
+  .island-tabs {order:3;width:100%;margin:4px 0 0;padding:3px 0 5px;justify-content:center;}
+  .harbor-tools {margin-left:auto;}
+}
+@media (max-width:390px) {
+  .island-tabs {gap:3px;}
+  .head-tab {padding-inline:9px;}
 }
 
 </style>
@@ -1128,8 +1134,10 @@ html[data-motion=off] .oc-view *, html[data-motion=off] .oc-view *::before {
 .ocean-area {width:min(1160px,calc(100% - 64px));margin:24px auto 36px;}
 @media(max-width:620px){.ocean-area{width:calc(100% - 24px);margin:14px auto 25px;}}
 
-.oc-feed-bar { display:flex; justify-content:center; margin:.6rem 0; }
-.oc-feed.ocean-button { min-height:3.2rem; padding:.5rem 1.25rem; }
+.oc-feed-bar { display:flex; justify-content:center; gap:.65rem; margin:.6rem 0; }
+.oc-feed.ocean-button,.oc-book-open.plain-button { min-height:3.2rem; padding:.5rem 1.25rem; }
+.oc-book-open.plain-button { display:inline-flex; align-items:center; gap:.42em; color:#28566d; border-color:#75a6ac; background:#fff8dc; box-shadow:0 4px 0 #a3c5be; }
+.oc-book-open svg,.oc-book-back svg { width:1.25em; height:1.25em; flex:none; }
 .oc-feed:disabled { opacity:.55; }
 .oc-food { position:absolute; z-index:120; pointer-events:none; transform:translate(-50%,-50%); font-size:clamp(1.35rem,5vw,2.4rem); }
 .oc-fed .oc-portrait { filter:drop-shadow(0 0 8px #ffcee6); }
@@ -1167,6 +1175,93 @@ html[data-motion=off] .oc-view *, html[data-motion=off] .oc-view *::before {
   to { transform:translate(calc(-50% + var(--bite-offset)),-250%) scale(1.45); opacity:.1; }
 }
 
+.oc-book { max-width:1000px; }
+.oc-book-cover {
+  display:grid; align-items:center; grid-template-columns:auto minmax(0,1fr) auto; gap:.8rem 1.2rem;
+  min-height:150px; padding:clamp(.95rem,3vw,1.8rem);
+  border:2px solid #83d0c4; border-radius:26px;
+  color:#fff9df; background:#16677a;
+  background-image:linear-gradient(96deg,#083649f0 0%,#185b6be8 48%,#1544517a),var(--oc-cover-image);
+  background-size:cover; background-position:center 46%;
+  box-shadow:0 5px 0 #b8d7c9;
+}
+.oc-book-emblem {
+  display:grid; place-items:center; width:clamp(3rem,9vw,5.4rem); aspect-ratio:1; border-radius:30%;
+  border:2px solid #ffe8a5; background:linear-gradient(145deg,#fff1ad,#ffca6b); color:#326a7b;
+  box-shadow:0 4px 0 #9e6f4c,0 0 22px #fff0b441; transform:rotate(-7deg);
+}
+.oc-book-emblem svg { width:60%; height:60%; }
+.oc-book-heading h1 { margin:0; font-size:clamp(1.5rem,3.8vw,2.6rem); line-height:1.22; }
+.oc-book-progress { margin:.38rem 0 .18rem; font-size:clamp(.85rem,2vw,1.05rem); color:#fff3cb; }
+.oc-book-progress strong { font-variant-numeric:tabular-nums; }
+.oc-book-meter { display:block; appearance:none; width:min(100%,15rem); height:.58rem; border:0; border-radius:99px; overflow:hidden; background:#062f41; accent-color:#ffdb72; }
+.oc-book-meter::-webkit-progress-bar { background:#062f41; }
+.oc-book-meter::-webkit-progress-value { background:#ffdb72; border-radius:99px; }
+.oc-book-meter::-moz-progress-bar { background:#ffdb72; border-radius:99px; }
+.oc-book-back.plain-button {
+  display:inline-flex; align-items:center; justify-content:center; gap:.2em;
+  min-height:44px; padding:.45rem .7rem; font-size:.91rem; white-space:nowrap; background:#fff7df; color:#184f59;
+}
+.oc-book-controls {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:.45rem;
+  margin:.85rem 0 .65rem;
+}
+.oc-book-filters,.oc-book-nav { display:flex; align-items:center; gap:.3rem; }
+.oc-book-filters { padding:3px; border:1px solid #a8c8c1; background:#e0f1e9; border-radius:100px; }
+.oc-book-filters button {
+  padding:.25rem .74rem; min-height:44px; border:0; border-radius:100px;
+  color:#1e5661; background:transparent; font-weight:800;
+}
+.oc-book-filters button[aria-pressed=true] { color:#fff9e2; background:#206675; }
+.oc-book-nav[hidden],.oc-book-grid[hidden],.oc-book-empty[hidden] { display:none; }
+.oc-book-page { font-weight:800; font-variant-numeric:tabular-nums; text-align:center; min-width:3.2em; white-space:nowrap; }
+.oc-book-grid {
+  display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:clamp(.45rem,1.2vw,.85rem);
+  margin:0; padding:0 0 .3rem; list-style:none;
+}
+.oc-book-grid li { display:flex; min-width:0; }
+.oc-book-card {
+  display:flex; flex-direction:column; text-align:left; min-width:0; width:100%; overflow:hidden;
+  padding:0; color:#24535d; background:#eef5ec; border:2px solid #b7d3c9;
+  border-radius:16px; box-shadow:0 3px 0 #b7d3c9;
+}
+.oc-book-card[data-discovered=true] { background:#fffaf0; border-color:#79bcaa; box-shadow:0 3px 0 #90c1b0; }
+.oc-book-card[data-rarity="2"] { border-color:#76bbd1; box-shadow:0 3px 0 #90c6da; }
+.oc-book-card[data-rarity="3"] { border-color:#dfad52; box-shadow:0 3px 0 #dfb968; }
+.oc-book-card.oc-book-highlight { outline:3px solid #ce812e; outline-offset:2px; }
+.oc-book-card:focus-visible,.oc-book-filters button:focus-visible,.oc-book-back:focus-visible { outline:3px solid #80551c; outline-offset:2px; }
+.oc-book-card[data-discovered=true]:active .oc-portrait { transform:scale(.94); }
+.oc-book-picture {
+  position:relative; display:block; flex:none; width:100%; aspect-ratio:1.2; min-height:0;
+  padding:.3rem .3rem .14rem;
+  background:radial-gradient(ellipse at 52% 32%,#ecfff4,#b5e7d4);
+}
+.oc-book-card[data-rarity="2"] .oc-book-picture { background:radial-gradient(ellipse at 52% 32%,#f2fffd,#a3d9ec); }
+.oc-book-card[data-rarity="3"] .oc-book-picture { background:radial-gradient(ellipse at 52% 32%,#fffbdf,#f7d88b); }
+.oc-book-silhouette { background:radial-gradient(ellipse at 52% 32%,#e8f4ee,#c0dad5); }
+.oc-book-silhouette .oc-portrait { filter:brightness(0); opacity:.62; }
+.oc-book-unknown { display:grid; place-items:center; flex:1; min-height:2.65rem; width:100%; color:#4b706c; font-weight:900; }
+.oc-book-quantity {
+  position:absolute; right:.25rem; bottom:.23rem; padding:.03rem .34rem;
+  font-size:.7rem; white-space:nowrap; font-weight:850; color:#21576a; background:#fffdf2e8; border:1px solid #7da8a8; border-radius:100px;
+}
+.oc-book-caption { display:flex; flex:1; flex-direction:column; justify-content:space-between; width:100%; min-height:2.65rem; padding:.27rem .37rem .25rem; }
+.oc-book-caption strong { font-size:clamp(.75rem,2.6vw,.91rem); line-height:1.25; overflow-wrap:anywhere; }
+.oc-book-card-footer { display:flex; justify-content:space-between; align-items:center; margin-top:.14rem; }
+.oc-book-card-footer svg { width:1.05rem; height:1.05rem; color:#236b78; }
+.oc-book-card-footer .fish-stars { font-size:.83rem; line-height:1; letter-spacing:.025em; }
+.oc-book-empty {
+  padding:2rem .7rem; margin:0; border:1px solid #b1d3c4; border-radius:18px;
+  background:#eaf8ee; text-align:center; font-weight:800;
+}
+@media(max-width:820px) { .oc-book-grid { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media(max-width:600px) {
+  .oc-book-cover { grid-template-columns:auto minmax(0,1fr); min-height:0; gap:.4rem .75rem; border-radius:20px; }
+  .oc-book-back.plain-button { grid-column:2; justify-self:start; }
+  .oc-book-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .oc-book-controls { gap:.32rem; }
+}
+
 </style>
 <!--
 きらり島 日本語ナレーション
@@ -1189,6 +1284,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     <nav class="island-tabs" aria-label="メインメニュー">
       <button type="button" data-go="home" class="head-tab selected" aria-current="page"><i data-icon="compass"></i><span>あそぶ</span></button>
       <button type="button" data-go="ocean" class="head-tab"><i data-icon="fish"></i><span>わたしの うみ</span></button>
+      <button type="button" data-go="book" class="head-tab"><i data-icon="book"></i><span>ずかん</span></button>
     </nav>
     <div class="harbor-tools">
       <button type="button" id="sound-toggle" class="tool-btn sound-btn" aria-pressed="true" aria-label="音をオフにする"><i data-icon="sound"></i><span>おと</span></button>
@@ -3043,6 +3139,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   const symbols = {
     wave:'<path d="M2 9c4 1 5-4 9-4 3 0 5 2 5 5-2-1-4 0-4 2 1 3 5 4 10 1M2 17c4 3 6 0 9 0s5 3 10 0"/>',
     sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+    book:'<path d="M12 6C8 3 5 3 2.5 4v15C6 18 9 18 12 21c3-3 6-3 9.5-2V4C19 3 16 3 12 6zm0 0v15M6 8l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1"/>',
     back:'<path d="m14.5 5-7 7 7 7"/>',
     next:'<path d="m9 5 7 7-7 7"/>',
     play:'<path d="m7 4 13 8-13 8z" fill="currentColor" stroke="none"/>'
@@ -3052,9 +3149,14 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   }
 
   const perBay = 10;
+  const perBookPage = 12;
   const bottomStyles = new Set(['root', 'rest', 'walk']);
   let activeView = null;
   let rememberedBay = 0;
+
+  function residentSpecies(entry) {
+    return byId.get(typeof entry === 'string' ? entry : entry?.speciesId);
+  }
 
   // Give each swimmer a small territory and a different tide. Even a full bay
   // keeps open water between animals, so children can follow one with a finger.
@@ -3076,9 +3178,9 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     activeView = null;
   }
 
-  function mount(container, { residents = [], speak = () => {}, sfx = () => {}, onPlay, onClose, focusId } = {}) {
+  function mount(container, { residents = [], speak = () => {}, sfx = () => {}, onPlay, onClose, onBook, focusId } = {}) {
     unmount();
-    const members = residents.map(entry => byId.get(typeof entry === 'string' ? entry : entry?.speciesId)).filter(Boolean);
+    const members = residents.map(residentSpecies).filter(Boolean);
     const pages = Math.max(1, Math.ceil(members.length / perBay));
     const focusIndex = focusId ? members.map(item => item.id).lastIndexOf(focusId) : -1;
     let current = focusIndex >= 0 ? Math.floor(focusIndex / perBay) : Math.min(rememberedBay, pages - 1);
@@ -3092,7 +3194,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
       '<div class="oc-water"><div class="oc-scenery" aria-hidden="true"></div>' +
       '<div class="oc-light" aria-hidden="true"></div><div class="oc-bubbles" aria-hidden="true"></div>' +
       '<div class="oc-members" role="group" aria-label="うみの なかま"></div></div>' +
-      '<div class="oc-feed-bar"><button class="oc-feed ocean-button" type="button" aria-label="えさを あげる">🦐 ごはん</button></div>' +
+      '<div class="oc-feed-bar"><button class="oc-feed ocean-button" type="button" aria-label="えさを あげる">🦐 ごはん</button>' +
+      (onBook ? '<button class="oc-book-open plain-button" type="button">' + icon('book') + 'ずかん</button>' : '') + '</div>' +
       '<div class="oc-under"><div class="oc-selected" aria-live="polite" aria-atomic="true"></div>' +
       '<div class="oc-nav"></div></div>' +
       '<div class="oc-return"><button type="button" class="plain-button oc-back">' + icon('back') + 'あそびに もどる</button></div>';
@@ -3186,6 +3289,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     root.querySelector('.oc-count').textContent = 'うみの なかま　' + members.length.toLocaleString('ja-JP') + ' ひき';
     root.querySelector('.oc-back').onclick = () => onClose?.();
     root.querySelector('.oc-listen').onclick = () => speak(members.length ? sounds.guide : sounds.empty);
+    if (onBook) root.querySelector('.oc-book-open').onclick = () => onBook();
 
     const bubbles = root.querySelector('.oc-bubbles');
     for (let i = 0; i < 11; i++) {
@@ -3304,7 +3408,101 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     return {destroy: () => { if (activeView === root) unmount(); }};
   }
 
-  window.KirariOcean = { catalog:Object.freeze(catalog), art, mount, unmount };
+  function mountBook(container, { residents = [], speak = () => {}, onClose, focusId } = {}) {
+    unmount();
+    const counts = new Map();
+    for (const entry of residents) {
+      const member = residentSpecies(entry);
+      if (member) counts.set(member.id, (counts.get(member.id) || 0) + 1);
+    }
+    const found = catalog.filter(member => counts.has(member.id));
+    const focus = counts.has(focusId) ? byId.get(focusId) : null;
+    let filter = 'all';
+    let page = focus ? Math.floor(focus.index / perBookPage) : 0;
+    const root = document.createElement('section');
+    root.className = 'oc-view oc-book';
+    root.setAttribute('aria-labelledby','oc-book-title');
+    root.innerHTML =
+      '<header class="oc-book-cover"><div class="oc-book-emblem" aria-hidden="true">' + icon('book') + '</div>' +
+      '<div class="oc-book-heading"><h1 id="oc-book-title">うみの ずかん</h1>' +
+      '<p class="oc-book-progress"><strong>' + found.length + ' / ' + catalog.length + '</strong> しゅるい</p>' +
+      '<progress class="oc-book-meter" aria-label="みつけた うみの なかま" value="' + found.length + '" max="' + catalog.length + '"></progress></div>' +
+      '<button class="oc-book-back plain-button" type="button">' + icon('back') + 'うみに もどる</button></header>' +
+      '<div class="oc-book-controls"><div class="oc-book-filters" role="group" aria-label="ずかんの みかた">' +
+      '<button type="button" data-book-filter="all">みんな</button>' +
+      '<button type="button" data-book-filter="found">みつけた</button></div>' +
+      '<nav class="oc-book-nav" aria-label="ずかんの ページ">' +
+      '<button type="button" class="oc-arrow oc-book-prev" aria-label="まえの ページ">' + icon('back') + '</button>' +
+      '<span class="oc-book-page" aria-live="polite"></span>' +
+      '<button type="button" class="oc-arrow oc-book-next" aria-label="つぎの ページ">' + icon('next') + '</button></nav></div>' +
+      '<ul class="oc-book-grid" aria-label="うみの なかまたち"></ul>' +
+      '<p class="oc-book-empty" hidden>🐚<br>あそんで うみの なかまに あおう！</p>';
+    root.style.setProperty('--oc-cover-image','url("' + imageUrl('ocean-reef.webp') + '")');
+    const grid = root.querySelector('.oc-book-grid');
+    const nav = root.querySelector('.oc-book-nav');
+    const back = root.querySelector('.oc-book-back');
+    const prev = nav.querySelector('.oc-book-prev');
+    const next = nav.querySelector('.oc-book-next');
+    const label = nav.querySelector('.oc-book-page');
+    const filters = [...root.querySelectorAll('[data-book-filter]')];
+    const empty = root.querySelector('.oc-book-empty');
+
+    function cardFor(member) {
+      const count = counts.get(member.id);
+      const slot = document.createElement('li');
+      const card = document.createElement(count ? 'button' : 'div');
+      card.className = 'oc-book-card';
+      card.dataset.discovered = Boolean(count);
+      if (count) {
+        const stars = '★'.repeat(member.rarity);
+        card.type = 'button';
+        card.dataset.rarity = member.rarity;
+        if (focus?.id === member.id) card.classList.add('oc-book-highlight');
+        card.setAttribute('aria-label',member.name + '、ほし ' + member.rarity + 'つ、' + count + 'ひき。なまえを きく');
+        card.innerHTML = '<span class="oc-book-picture">' + art(member.id) +
+          '<span class="oc-book-quantity">' + count + 'ひき</span></span>' +
+          '<span class="oc-book-caption"><strong>' + member.name + '</strong>' +
+          '<span class="oc-book-card-footer"><span class="fish-stars">' + stars + '</span>' + icon('sound') + '</span></span>';
+        card.onclick = () => speak(member.name);
+      } else {
+        card.setAttribute('role','img');
+        card.setAttribute('aria-label','まだ あっていない なかま');
+        card.innerHTML = '<span class="oc-book-picture oc-book-silhouette" aria-hidden="true">' + art(member.id) +
+          '</span><span class="oc-book-unknown" aria-hidden="true">？</span>';
+      }
+      slot.append(card);
+      return slot;
+    }
+    function draw() {
+      const entries = filter === 'found' ? found : catalog;
+      const pages = Math.ceil(entries.length / perBookPage);
+      filters.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.bookFilter === filter)));
+      grid.hidden = entries.length === 0;
+      empty.hidden = entries.length > 0;
+      grid.replaceChildren(...entries.slice(page * perBookPage,(page + 1) * perBookPage).map(cardFor));
+      nav.hidden = pages < 2;
+      label.textContent = (page + 1) + ' / ' + pages;
+      prev.disabled = page === 0;
+      next.disabled = page + 1 >= pages;
+    }
+    filters.forEach(button => {
+      button.onclick = () => {
+        if (filter === button.dataset.bookFilter) return;
+        filter = button.dataset.bookFilter;
+        page = 0;
+        draw();
+      };
+    });
+    prev.onclick = () => { page--; draw(); if (prev.disabled) next.focus(); };
+    next.onclick = () => { page++; draw(); if (next.disabled) prev.focus(); };
+    back.onclick = () => onClose?.();
+    draw();
+    container.append(root);
+    activeView = root;
+    return {destroy: () => { if (activeView === root) unmount(); }};
+  }
+
+  window.KirariOcean = { catalog:Object.freeze(catalog), art, mount, mountBook, unmount };
 })();
 
 </script>
@@ -3382,7 +3580,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     }
     return {id:item.id, day:item.day, started:item.started, category:item.category, age:item.age,
       answers:item.answers.map(a => ({category:a.category, skill:a.skill, firstTry:a.firstTry, question:a.question, answer:a.answer})),
-      finished:item.finished, speciesId};
+      finished:item.finished, speciesId,
+      ...(item.finished !== null && !legacy && typeof item.revealed === 'boolean' ? {revealed:item.revealed} : {})};
   }
   function entryById(id) {
     if (!validId(id)) return null;
@@ -3421,6 +3620,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const candidates = [...species.values()].filter(member => member.rarity === rarity);
     item.finished = Math.max(Date.now(), item.started);
     item.speciesId = candidates[Math.floor(Math.random() * candidates.length)].id;
+    item.revealed = false;
   }
   function finish(id) {
     const item = entryById(id);
@@ -3432,14 +3632,24 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   }
   function completedOutings() {
     return entries().filter(item => item.finished !== null)
-      .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id))
+      .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id));
   }
   function rewardFor(id) {
     const item = id ? entryById(id) : completedOutings().at(-1);
     return item?.finished != null ? item : null;
   }
+  function pendingReward() {
+    return completedOutings().find(item => item.revealed === false)?.id;
+  }
+  function openReward(id) {
+    const item = rewardFor(id);
+    if (!item || item.revealed === true) return item;
+    item.revealed = true;
+    saveEntry(item);
+    return item;
+  }
   function getResidents() {
-    return completedOutings().map(item => item.speciesId);
+    return completedOutings().filter(item => item.revealed !== false).map(item => item.speciesId);
   }
   function getSummary() {
     const all = entries();
@@ -3447,7 +3657,9 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const now = new Date();
     const monday = shiftDay(now, -((now.getDay() + 6) % 7));
     const done = all.filter(entry => entry.finished !== null);
-    return {residentCount:done.length, week:Array.from({length:7}, (_, index) => played.has(localDay(shiftDay(monday, index)))), todayCount:done.filter(entry => entry.day === localDay(now)).length, storageWarning};
+    return {residentCount:done.filter(entry => entry.revealed !== false).length,
+      pendingRewardId:done.find(entry => entry.revealed === false)?.id,
+      week:Array.from({length:7}, (_, index) => played.has(localDay(shiftDay(monday, index)))), todayCount:done.filter(entry => entry.day === localDay(now)).length, storageWarning};
   }
   function node(tag, className, text) {
     const el = document.createElement(tag);
@@ -3532,7 +3744,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
           head.append(left,node('span','kr-log-state',subtitle));
           const body = node('div','kr-log-body');
           body.append(node('p','kr-log-meta',`${timeLabel(item.started)} スタート　·　${item.age}歳のあそび`));
-          if (item.speciesId) body.append(node('p','kr-arrival',`海に来た仲間　${species.get(item.speciesId).name}`));
+          if (item.revealed === false) body.append(node('p','kr-arrival','貝がらガチャ　開封待ち'));
+          else if (item.speciesId) body.append(node('p','kr-arrival',`海に来た仲間　${species.get(item.speciesId).name}`));
           if (!item.answers.length) body.append(node('p','kr-muted','遊びを開きました。'));
           for (const [index, response] of item.answers.entries()) {
             const row = node('div','kr-answer');
@@ -3638,6 +3851,10 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
         let changed=0;
         for (const item of incoming) {
           const local=entryById(item.id);
+          if (local?.revealed === false && item.revealed !== false &&
+              local.speciesId === item.speciesId && local.finished === item.finished && compatible(local,item)) {
+            openReward(local.id); changed++; continue;
+          }
           if (local && (local.finished!==null || !compatible(local,item) || (local.answers.length===item.answers.length && item.finished===null))) continue;
           saveEntry(item); changed++;
         }
@@ -3650,7 +3867,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const actions = node('div','kr-actions'); actions.append(download,restore,fileInput);
     card.append(actions,node('p','kr-small','前のバージョンのシールも、集めた枚数ぶん海の仲間になります。同じ記録を読み直しても、仲間は重複しません。'),status); panel.append(card);
   }
-  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,rewardFor,getSummary,getResidents,renderParents});
+  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,rewardFor,pendingReward,openReward,getSummary,getResidents,renderParents});
 })();
 
 </script>
@@ -3660,6 +3877,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   const paths = {
     compass:'<circle cx="12" cy="12" r="9"/><path d="m16.5 7.5-2.8 6.2-6.2 2.8 2.8-6.2z"/>',
     fish:'<path d="M3 12s3.4-6.4 9-6.4c3.1 0 5.3 2.4 6.4 4.2L22 7v10l-3.6-2.8c-1.1 1.8-3.3 4.2-6.4 4.2C6.4 18.4 3 12 3 12Z"/><circle cx="8.5" cy="11.2" r=".9" fill="currentColor"/>',
+    book:'<path d="M12 6C9 3 5 3 2 4v15c3-1 7-1 10 2 3-3 7-3 10-2V4c-3-1-7-1-10 2zm0 0v15"/>',
     sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8M19 5a10 10 0 0 1 0 14"/>',
     mute:'<path d="M3 9h4l5-4v14l-5-4H3zM16 9l5 6m0-6-5 6"/>',
     lock:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/>',
@@ -3779,7 +3997,7 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   }
   function navigate(next,{push=true,state=null}={}){
     if(gameControl?.destroy) gameControl.destroy();
-    if(screen==='ocean') sea.unmount();
+    if(screen==='ocean' || screen==='book') sea.unmount();
     clearTimeout(chestTimer);quietEffects();
     gameControl=null; stopVoice(); screen=next;
     if(push && location.hash!=='#'+next){
@@ -3803,10 +4021,13 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     }).join('');
     const cards=scenes.map(([key,title,sub,symbol])=>'<button type="button" class="place-card" data-game="'+key+'"><span class="place-image">'+(symbol ? '<span class="new-play-art" data-kind="'+key+'" aria-hidden="true">'+symbol+'</span>' : '<img src="'+asset(key+'.webp')+'" alt="" width="627" height="627">')+'</span><span class="place-label"><span><strong>'+title+'</strong><small>'+sub+'</small></span><span class="card-play">'+icon('play')+'</span></span></button>').join('');
     const residents=records.getResidents();
+    const pending=summary.pendingRewardId
+      ? '<button type="button" class="ocean-button pending-catch" data-go="reward"><span aria-hidden="true">🐚</span> かいがらを あける</button>'
+      : '';
     const previewFish=residents.slice(-3).map(id=>'<span>'+sea.art(id)+'</span>').join('');
     const seaCard='<button type="button" class="sea-window" data-go="ocean"><img class="sea-window-reef" src="'+asset('ocean-bg.webp')+'" alt=""><span class="sea-window-swimmers" aria-hidden="true">'+previewFish+'</span><strong>わたしの うみ</strong><span class="sea-window-bottom"><span>'+icon('fish')+'なかま '+summary.residentCount+'</span><span class="sea-window-enter">'+icon('play')+'</span></span></button>';
     main.innerHTML='<div class="island-ports"><section class="voyage" aria-labelledby="voyage-title"><div class="voyage-copy"><span class="day-pill">'+icon('sun')+'まいにち 3もん</span><h1 id="voyage-title">きょうの ぼうけん</h1><p>ふねに のって、まなびの うみへ！</p><button type="button" class="ocean-button" data-game="daily">'+icon('play')+'ぼうけんに でる</button></div><button type="button" class="hero-audio" data-guide="hero" aria-label="ぼうけんの案内を聞く">'+icon('sound')+'</button></section>'+seaCard+'</div>'+
-      '<section aria-labelledby="play-title"><div class="section-line"><h2 id="play-title">'+icon('sparkle')+'あそびを えらぼう</h2><button type="button" class="section-audio" data-guide="activities">'+icon('sound')+'こえで きく</button></div><div class="activity-grid">'+cards+'</div></section>'+
+      pending+'<section aria-labelledby="play-title"><div class="section-line"><h2 id="play-title">'+icon('sparkle')+'あそびを えらぼう</h2><button type="button" class="section-audio" data-guide="activities">'+icon('sound')+'こえで きく</button></div><div class="activity-grid">'+cards+'</div></section>'+
       '<section class="week-strip" aria-label="今週の記録"><div class="week-title">'+icon('calendar')+'<div><h2>こんしゅうの あしあと</h2><p>あそんだ ひに ほしが つくよ</p></div></div><div class="week-days">'+week+'</div></section>';
     paintIcons(main);
   }
@@ -3819,7 +4040,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     });
   }
   function showReward(id,{push=true,opened=false}={}){
-    const outing=records.rewardFor(id);
+    const rewardId=id || records.pendingReward();
+    const outing=rewardId ? records.rewardFor(rewardId) : null;
     if(!outing){home({push:false});return;}
     reward=outing.speciesId;
     navigate('reward',{push,state:{id:outing.id,opened}});main.className='reward-home';
@@ -3832,32 +4054,23 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
       '<div class="reward-festival">'+
         '<h1 id="treasure-heading">'+icon('sparkle')+'かいがら ガチャ！'+icon('sparkle')+'</h1>'+
         '<button type="button" class="reward-chest" aria-label="かいがらを あける">'+
-          '<span class="reward-aura" aria-hidden="true"></span>'+
           '<span class="reward-shell" aria-hidden="true">🐚</span>'+
-          '<span class="reward-ripples" aria-hidden="true"><i></i><i></i></span>'+
-          '<span class="reward-bubbles" aria-hidden="true"></span>'+
-          '<img class="chest-open" alt=""><img class="chest-closed" alt="">'+
-          '<span class="reward-creature" aria-hidden="true">'+sea.art(reward)+'</span>'+
-          '<span class="reward-sparks" aria-hidden="true"></span>'+
-          '<span class="reward-replay" aria-hidden="true">🐚</span>'+
         '</button>'+
         '<p class="reward-name" role="status"></p>'+
       '</div>'+
       '<div class="reward-footer"><div class="reward-actions">'+
         '<button class="ocean-button" type="button" data-go="ocean">'+icon('fish')+'うみに あいにいく</button>'+
+        '<button class="plain-button" type="button" data-go="book">'+icon('book')+'ずかんで みる</button>'+
         '<button class="plain-button" type="button" data-go="home">'+icon('home')+'おしまい</button>'+
       '</div><p class="offline-play"></p></div>';
     const chest=card.querySelector('.reward-chest');
     card.querySelector('.reward-backdrop').src=asset('ocean-bg.webp');
-    card.querySelector('.chest-closed').src=asset('treasure-closed.webp');
-    card.querySelector('.chest-open').src=asset('treasure-open.webp');
-    const copies = records.getResidents().filter(id => id === reward).length;
-    card.dataset.rarity = creature.rarity;
     const result = card.querySelector('.reward-name');
     const actions=card.querySelector('.reward-actions');
     actions.hidden=true;
     result.textContent = '🐚 あけてみよう';
     function revealResult(){
+      const copies = records.getResidents().filter(id => id === creature.id).length;
       actions.hidden=false;
       chest.setAttribute('aria-label','なまえを もういちど きく');
       result.replaceChildren();
@@ -3873,31 +4086,46 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
       stars.setAttribute('aria-label','ほし '+creature.rarity+'つ');
       result.append(stars,document.createTextNode(name + (copies > 1 ? ' · '+copies+'ひきめ' : '')));
     }
-    const bubbles=card.querySelector('.reward-bubbles');
-    const bubbleCount=creature.rarity===3 ? 16 : creature.rarity===2 ? 12 : 8;
-    for(let i=0;i<bubbleCount;i++){
-      const bubble=document.createElement('i');
-      const angle=(i+.45)*Math.PI*2/bubbleCount;
-      bubble.style.setProperty('--pop-x',(Math.cos(angle)*(95+i%3*14))+'px');
-      bubble.style.setProperty('--pop-y',(Math.sin(angle)*(80+i%4*13)-24)+'px');
-      bubble.style.setProperty('--pop-delay',(360+i%4*80)+'ms');
-      bubbles.append(bubble);
-    }
-    const sparks=card.querySelector('.reward-sparks');
-    for(const [i,angle] of [-166,-145,-124,-103,-81,-60,-39,-17,5].entries()){
-      const spark=document.createElement('i');
-      const distance=i%2 ? 74 : 95;
-      spark.style.setProperty('--spark-x',(Math.cos(angle*Math.PI/180)*distance).toFixed(1)+'%');
-      spark.style.setProperty('--spark-y',(Math.sin(angle*Math.PI/180)*distance).toFixed(1)+'%');
-      spark.style.setProperty('--spark-tilt',angle+'deg');sparks.append(spark);
+    function addCatchArt(){
+      card.dataset.rarity = creature.rarity;
+      chest.insertAdjacentHTML('beforeend',
+        '<span class="reward-aura" aria-hidden="true"></span>'+
+        '<span class="reward-ripples" aria-hidden="true"><i></i><i></i></span>'+
+        '<span class="reward-bubbles" aria-hidden="true"></span>'+
+        '<img class="chest-open" alt="">'+
+        '<span class="reward-creature" aria-hidden="true">'+sea.art(creature.id)+'</span>'+
+        '<span class="reward-sparks" aria-hidden="true"></span>'+
+        '<span class="reward-replay" aria-hidden="true">'+icon('sound')+'</span>');
+      chest.querySelector('.chest-open').src=asset('treasure-open.webp');
+      paintIcons(chest);
+      const bubbles=chest.querySelector('.reward-bubbles');
+      const bubbleCount=creature.rarity===3 ? 16 : creature.rarity===2 ? 12 : 8;
+      for(let i=0;i<bubbleCount;i++){
+        const bubble=document.createElement('i');
+        const angle=(i+.45)*Math.PI*2/bubbleCount;
+        bubble.style.setProperty('--pop-x',(Math.cos(angle)*(95+i%3*14))+'px');
+        bubble.style.setProperty('--pop-y',(Math.sin(angle)*(80+i%4*13)-24)+'px');
+        bubble.style.setProperty('--pop-delay',(360+i%4*80)+'ms');
+        bubbles.append(bubble);
+      }
+      const sparks=chest.querySelector('.reward-sparks');
+      for(const [i,angle] of [-166,-145,-124,-103,-81,-60,-39,-17,5].entries()){
+        const spark=document.createElement('i');
+        const distance=i%2 ? 74 : 95;
+        spark.style.setProperty('--spark-x',(Math.cos(angle*Math.PI/180)*distance).toFixed(1)+'%');
+        spark.style.setProperty('--spark-y',(Math.sin(angle*Math.PI/180)*distance).toFixed(1)+'%');
+        spark.style.setProperty('--spark-tilt',angle+'deg');sparks.append(spark);
+      }
     }
     function openChest(){
       if(chest.dataset.state==='opening') return;
       if(chest.dataset.state==='open'){speak(name);return;}
+      if(!records.openReward(outing.id)) return;
       try{history.replaceState({id:outing.id,opened:true},'');}catch{}
       clearTimeout(chestTimer);
       const motion=records.getSettings().motion && !window.matchMedia('(prefers-reduced-motion:reduce)').matches;
       chest.dataset.state=motion?'opening':'open';
+      addCatchArt();
       function showCatch(){chest.dataset.state='open';revealResult();speak(name);}
       sfx(creature.rarity===3 ? 'rareReveal' : 'reveal');
       if(motion) chestTimer=setTimeout(showCatch,1360);
@@ -3908,12 +4136,19 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     const suggestion=card.querySelector('.offline-play');suggestion.textContent=prompts[outing.category] || 'おうちでも あそんでみよう。';
     const listen=document.createElement('button');listen.type='button';listen.className='section-audio tip-audio';listen.setAttribute('aria-label','おうちでの遊びを聞く');listen.innerHTML=icon('sound');listen.onclick=()=>speak(prompts[outing.category] || 'おうちでも あそんでみよう。');suggestion.append(listen);
     main.append(card);paintIcons(main);
-    if(opened){chest.dataset.state='open';revealResult();}
+    if(outing.revealed===true || (outing.revealed!==false && opened)){
+      chest.dataset.state='open';addCatchArt();revealResult();
+    }
     else speak('かいがらを さわって、なかまに あおう。');
   }
   function ocean(options,focusId){
     navigate('ocean',options);main.className='ocean-area';
-    sea.mount(main,{residents:records.getResidents(),focusId,speak,sfx,onPlay:()=>launch('daily'),onClose:()=>home()});
+    sea.mount(main,{residents:records.getResidents(),focusId,speak,sfx,
+      onBook:()=>book(),onPlay:()=>launch('daily'),onClose:()=>home()});
+  }
+  function book({push=true,focusId}={}){
+    navigate('book',{push,state:{focusId}});main.className='ocean-area';
+    sea.mountBook(main,{residents:records.getResidents(),speak,focusId,onClose:()=>ocean()});
   }
   function parents(){
     navigate('parents');main.className='records-area';records.renderParents(main,{onClose:()=>home(),onSettings:settingsUi});
@@ -3947,6 +4182,8 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
     if(btn.dataset.game){launch(btn.dataset.game);return;}
     if(btn.dataset.go==='home'){home();return;}
     if(btn.dataset.go==='ocean'){ocean(undefined,screen==='reward'?reward:undefined);return;}
+    if(btn.dataset.go==='book'){book({focusId:screen==='reward'?reward:undefined});return;}
+    if(btn.dataset.go==='reward'){showReward(records.pendingReward());return;}
     if(btn.dataset.guide){
       if(!records.getSettings().sound){records.setSettings({sound:true});settingsUi();}
       speak(btn.dataset.guide==='hero'?'ふねに のって、きょうの ぼうけんに でかけよう。したの えを さわると、すきな あそびを えらべるよ。':'パズル、さがしえ、ブロックも あるよ。すきな えを さわってね。');
@@ -3954,9 +4191,9 @@ https://mmdagent.wordpress.com/2013/12/13/license-terms-of-for-the-all-files-oth
   });
   function restoreView(){
     if(gate.open)gate.close();
-    const isOcean=['#ocean','#book'].includes(location.hash);
     if(location.hash==='#reward')showReward(history.state?.id,{push:false,opened:history.state?.opened===true});
-    else if(isOcean)ocean({push:false});else home({push:false});
+    else if(location.hash==='#book')book({push:false,focusId:history.state?.focusId});
+    else if(location.hash==='#ocean')ocean({push:false});else home({push:false});
     if(location.hash && location.hash!=='#'+screen){try{history.replaceState(null,'','#'+screen);}catch{}}
   }
   window.addEventListener('popstate',restoreView);

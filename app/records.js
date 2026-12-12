@@ -119,10 +119,16 @@
     saveEntry(item);
     return item.speciesId;
   }
-  function getResidents() {
+  function completedOutings() {
     return entries().filter(item => item.finished !== null)
       .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id))
-      .map(item => item.speciesId);
+  }
+  function rewardFor(id) {
+    const item = id ? entryById(id) : completedOutings().at(-1);
+    return item?.finished != null ? item : null;
+  }
+  function getResidents() {
+    return completedOutings().map(item => item.speciesId);
   }
   function getSummary() {
     const all = entries();
@@ -333,5 +339,5 @@
     const actions = node('div','kr-actions'); actions.append(download,restore,fileInput);
     card.append(actions,node('p','kr-small','前のバージョンのシールも、集めた枚数ぶん海の仲間になります。同じ記録を読み直しても、仲間は重複しません。'),status); panel.append(card);
   }
-  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,getSummary,getResidents,renderParents});
+  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,rewardFor,getSummary,getResidents,renderParents});
 })();

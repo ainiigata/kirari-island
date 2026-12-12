@@ -145,6 +145,7 @@
     const nav = root.querySelector('.oc-nav');
     const status = root.querySelector('.oc-selected');
     const feed = root.querySelector('.oc-feed');
+    let cancelMeal = null;
     feed.disabled = members.length === 0;
     feed.onclick = () => {
       const targets = [...swimmers.querySelectorAll('.oc-being')];
@@ -155,43 +156,75 @@
       targets.forEach(el => el.setAttribute('aria-pressed',String(el === target)));
       showSelected();
       feed.disabled = true;
-      const food = document.createElement('span');
+      const food = document.createElement('div');
       food.className = 'oc-food';
       food.setAttribute('aria-hidden','true');
-      food.textContent = '🦐';
-      water.append(food);
-      const start = performance.now();
+      const portion = document.createElement('span');
+      portion.textContent = '🦐';
+      food.append(portion);
+      const actor = document.createElement('div');
+      actor.className = 'oc-meal-fish';
+      actor.setAttribute('aria-hidden','true');
+      const portrait = document.createElement('div');
+      portrait.className = 'oc-meal-portrait';
+      portrait.innerHTML = art(members[selectedIndex].id) + '<i class="oc-meal-mouth"></i>';
+      actor.append(portrait);
+      const frame = water.getBoundingClientRect();
+      const fish = target.getBoundingClientRect();
+      const startX = fish.left + fish.width/2 - frame.left;
+      const startY = fish.top + fish.height/2 - frame.top;
+      const direction = startX <= frame.width/2 ? 1 : -1;
+      const endX = frame.width*(direction === 1 ? .37 : .63);
+      const endY = frame.height*.46;
+      actor.style.setProperty('--meal-facing',direction);
+      actor.style.width = Math.min(frame.width*.38, Math.max(95,fish.width*1.55)) + 'px';
+      actor.style.left = endX + 'px';
+      actor.style.top = endY + 'px';
+      food.style.left = (endX + direction * parseFloat(actor.style.width)*.37) + 'px';
+      food.style.top = endY + 'px';
+      water.append(actor,food);
+      target.classList.add('oc-meal-source');
       const motion = document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-      function swim(now) {
-        if (!root.isConnected) return;
-        if (!target.isConnected) {
-          food.remove();
-          feed.disabled = false;
-          return;
-        }
-        const progress = motion ? Math.min(1,(now-start)/700) : 1;
-        const frame = water.getBoundingClientRect();
-        const fish = target.getBoundingClientRect();
-        food.style.left = (fish.left + fish.width/2 - frame.left) + 'px';
-        food.style.top = (26 + (fish.top + fish.height/2 - frame.top - 26)*progress) + 'px';
-        if (progress < 1) {
-          requestAnimationFrame(swim);
-          return;
-        }
-        food.textContent = '💗';
-        target.classList.add('oc-fed');
-        sfx('correct');
-        const reaction = document.createElement('span');
-        reaction.textContent = '　もぐもぐ！';
+      function clean() {
+        reaction.remove();
+        actor.remove();
+        food.remove();
+        target.classList.remove('oc-meal-source');
+        feed.disabled = false;
+        if (cancelMeal === clean) cancelMeal = null;
+      }
+      cancelMeal = clean;
+      const reaction = document.createElement('span');
+      reaction.textContent = '　もぐもぐ！';
+      const enter = actor.animate([
+        {transform:`translate(-50%,-50%) translate(${startX-endX}px,${startY-endY}px) scale(.68)`},
+        {transform:'translate(-50%,-50%) rotate(-5deg) scale(1.04)',offset:.83},
+        {transform:'translate(-50%,-50%) scale(1)'}
+      ], {duration:motion ? 620 : 0,easing:'ease-out'});
+      if (motion) portion.animate([{transform:'translateY(-110px)',opacity:.3},{transform:'translateY(0)',opacity:1}],{duration:620});
+      enter.finished.then(() => {
+        if (!actor.isConnected) return;
+        actor.classList.add('oc-fed');
+        actor.classList.toggle('oc-chewing',motion);
         status.append(reaction);
+        for (let bite=0;bite<3;bite++) {
+          setTimeout(() => {
+            if (!actor.isConnected) return;
+            sfx('tap');
+            portion.style.scale = String(1-(bite+1)*.28);
+            const bubble=document.createElement('i');
+            bubble.className='oc-meal-bubble';
+            bubble.textContent=bite===2 ? '💗' : '◌';
+            bubble.style.setProperty('--bite-offset',(bite-1)*20+'px');
+            food.append(bubble);
+            if(bite===2) portion.hidden=true;
+          },motion ? bite*240 : 0);
+        }
         setTimeout(() => {
           reaction.remove();
-          food.remove();
-          target.classList.remove('oc-fed');
-          feed.disabled = false;
-        },650);
-      }
-      requestAnimationFrame(swim);
+          clean();
+        },motion ? 1270 : 650);
+      }).catch(clean);
     };
     root.querySelector('.oc-count').textContent = 'うみの なかま　' + members.length.toLocaleString('ja-JP') + ' ひき';
     root.querySelector('.oc-back').onclick = () => onClose?.();
@@ -260,6 +293,7 @@
     function changeBay(next) {
       if (next < 0 || next >= pages || next === current) return;
       const forward = next > current;
+      cancelMeal?.();
       current = next;
       selectedIndex = -1;
       draw();

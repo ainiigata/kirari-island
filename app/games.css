@@ -427,6 +427,30 @@ html[data-motion="off"] .ig-festival {display:none;}
 .ig-extra-key:nth-child(3n) {background:#eed5ff;}
 .ig-extra-key.ig-note-lit,.ig-sort-piece[aria-pressed="true"] { background:#ffcb45; outline:3px solid #9e4a18; }
 .ig-extra-score { text-align:center; margin-bottom:.5rem; color:#9a5003; font-size:1.5rem; }
-.ig-sort-piece {touch-action:none;}
+.ig-game button.ig-sort-piece {touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;}
 .ig-sort-bin { min-width:4.4rem; min-height:4.4rem; }
 .ig-sort-bin small {display:block; min-height:1em; font-size:1rem;}
+
+.ig-game[data-subject="maze"] .ig-stage,
+.ig-game[data-subject="rhythm"] .ig-stage,
+.ig-game[data-subject="sort"] .ig-stage { background:#fff9eae8; border-radius:22px; padding:10px; }
+.ig-mini-maze { touch-action:none; background:linear-gradient(135deg,#fbde9b,#f4ba76 62%,#72e5e7); box-shadow:0 6px 0 #265164,0 10px 24px #235a7460; }
+.ig-maze-bag { text-align:center; min-height:1.45em; color:#86644f; letter-spacing:.16em; }
+.ig-maze-cell { border-color:#267868; }
+.ig-maze-cell[data-trail="true"] { background:#fff1b5; }
+.ig-maze-cell[aria-current="true"] { background:#ffe36b; text-shadow:0 2px 3px #97661945; }
+.ig-rhythm-cue { text-align:center; font-size:1.85rem; }
+.ig-extra-score { display:flex; gap:.35rem; justify-content:center; }
+.ig-rhythm-beat { display:grid; place-items:center; width:2.25rem; height:2.25rem; border:2px dashed #b59bce; border-radius:.65rem; background:#fff3fb; }
+.ig-rhythm-beat[data-played="true"] { border:2px solid #66ae9c; background:#d8ffdb; }
+.ig-rhythm-beat[data-lit="true"] { border:2px solid #e29319; background:#ffe157; box-shadow:0 0 12px #ffab48; }
+.ig-game[data-subject="rhythm"] .ig-extra-key { min-width:clamp(3.5rem,18vw,5rem); min-height:clamp(3.5rem,18vw,5rem); }
+.ig-game[data-subject="rhythm"] .ig-note-lit { transform:translateY(-4px) scale(1.09); box-shadow:0 6px 0 #c26938,0 0 14px #ffe58e; }
+.ig-sort-tray { min-height:3.8rem; align-items:center; }
+.ig-sort-piece { display:grid; place-items:center; width:3.25rem; }
+.ig-sort-piece img { width:2.5rem; height:2.5rem; object-fit:contain; pointer-events:none; }
+.ig-sort-bin { position:relative; display:grid; justify-items:center; align-content:start; min-width:clamp(4rem,22vw,6.3rem); min-height:5rem; border:3px solid #fff3c6; background:repeating-linear-gradient(85deg,#fff3c640 0 3px,transparent 3px 8px),var(--basket-tone)!important; box-shadow:0 5px 0 #836249; }
+.ig-bin-marker { display:grid; place-items:center; width:2.15rem; height:2.15rem; border-radius:50%; background:#fff9db; border:2px solid #95674680; font-size:1.2rem; pointer-events:none; }
+.ig-bin-items { display:flex!important; flex-wrap:wrap; justify-content:center; gap:1px; pointer-events:none; }
+.ig-sorted-item { display:inline-block; animation:ig-sort-drop .3s ease-out both; }
+@keyframes ig-sort-drop { from { transform:translateY(-15px) scale(1.3); } }

@@ -782,25 +782,27 @@
       }
     }
     carve(0);
+    const goal = links.length - 1;
+    function route(index, from = -1) {
+      if (index === goal) return [index];
+      for (const next of links[index]) {
+        if (next === from) continue;
+        const rest = route(next,index);
+        if (rest) return [index,...rest];
+      }
+    }
+    const path = route(0);
+    const shells = new Set(path.slice(1,-1).filter((_,i)=>i % 3 === 0));
     const voice = 'となりの みちを さわって、かめを うみへ つれていこう。';
     return {category:'maze', art:'search', prompt:'かめを うみへ！', voice, skill:'空間認識と経路探索', answer:'海に到着',
       play({stage,finish,miss,sfx}) {
-        let current = 0;
-        const goal = links.length-1;
+        let current = 0, finger = null;
+        const visitedCells = new Set([0]);
         const board = element('div','ig-mini-maze');
         board.style.setProperty('--size',size);
         const cells = links.map((paths,index) => {
-          const cell = button('ig-maze-cell',() => {
-            if (current === index) return;
-            if (!links[current].includes(index)) {
-              miss(cell,cells[links[current][0]],'つながった みちを さわってね。');
-              return;
-            }
-            current = index;
-            paint();
-            if (index === goal) finish(cell);
-            else sfx('tap');
-          },(index === goal ? 'うみ、' : '')+(Math.floor(index/size)+1)+'だん '+(index%size+1)+'ばん');
+          const cell = button('ig-maze-cell',() => move(index,true),(index === goal ? 'うみ、' : '')+(Math.floor(index/size)+1)+'だん '+(index%size+1)+'ばん');
+          cell.dataset.cell = index;
           const sides = {top:index-size,bottom:index+size,left:index-1,right:index+1};
           for (const [side,next] of Object.entries(sides)) {
             const wraps = side==='left' && index%size===0 || side==='right' && index%size===size-1;
@@ -808,25 +810,56 @@
           }
           return cell;
         });
+        function move(index, deliberate) {
+          if (current === goal || current === index) return;
+          if (!links[current].includes(index)) {
+            if (deliberate) miss(cells[index],cells[links[current][0]],'つながった みちを さわってね。');
+            return;
+          }
+          current = index;
+          visitedCells.add(index);
+          const collected = shells.has(index) && !found.has(index);
+          if (collected) found.add(index);
+          paint();
+          if (index === goal) finish(cells[index]);
+          else sfx(collected ? 'shellBeat' : 'tap');
+        }
+        const found = new Set();
+        const bag = element('div','ig-maze-bag');
         function paint() {
+          bag.textContent = '🐚 '.repeat(found.size) + '○ '.repeat(shells.size-found.size);
           cells.forEach((cell,index) => {
             cell.dataset.near = links[current].includes(index);
-            cell.textContent = index===current ? '🐢' : index===goal ? '🌊' : '';
+            cell.dataset.trail = visitedCells.has(index);
+            cell.textContent = index===current ? '🐢' : index===goal ? '🌊' : shells.has(index) && !found.has(index) ? '🐚' : '';
             cell.setAttribute('aria-current',String(index===current));
           });
         }
         board.append(...cells);
-        stage.append(board);
+        board.addEventListener('pointerdown',event=>{
+          if (!event.isPrimary || Number(event.target.dataset.cell)!==current || current===goal) return;
+          finger = event.pointerId;
+          board.setPointerCapture(finger);
+        });
+        board.addEventListener('pointermove',event=>{
+          if (finger!==event.pointerId) return;
+          const cell=document.elementFromPoint(event.clientX,event.clientY)?.closest('.ig-maze-cell');
+          if (board.contains(cell)) move(Number(cell.dataset.cell),false);
+        });
+        board.addEventListener('lostpointercapture',()=>{finger=null;});
+        stage.append(bag,board);
         paint();
       }};
   }
 
   function rhythmQuestion(age) {
-    const pads = ['🐚','🐟','🐬'];
+    const pads = ['🥁','🪇','🔔'];
     const beats = Array.from({length:age-1}, () => Math.floor(Math.random()*(age===3 ? 2 : 3)));
     return {category:'rhythm', art:'number', prompt:'おとを まねしよう', voice:'きいてから、おなじ じゅんばんに ならしてね。', skill:'聴覚と順序の記憶', answer:beats.map(i=>pads[i]).join(''),
       play({stage,actions,finish,miss,root,sfx}) {
-        let step = 0, playing = false;
+        let step = 0, playing = false, turn = -1;
+        const cue = element('div','ig-rhythm-cue','👂');
+        cue.setAttribute('aria-hidden','true');
         const notes = ['shellBeat','fishBeat','dolphinBeat'];
         const row = element('div','ig-extra-row');
         const score = element('div','ig-extra-score');
@@ -842,7 +875,7 @@
             step++;
             paint();
             if (step === beats.length) finish(key);
-          },['かいがら','さかな','いるか'][i]);
+          },['たいこ','マラカス','すず'][i]);
           key.textContent = face;
           key.disabled = true;
           return key;
@@ -854,8 +887,11 @@
           keys.forEach(key=>key.disabled=true);
           step = 0;
           paint();
-          for (const i of beats) {
+          cue.textContent='👂';
+          for (const [index,i] of beats.entries()) {
             if (!root.isConnected) return;
+            turn=index;
+            paint();
             keys[i].classList.add('ig-note-lit');
             sfx(notes[i]);
             await new Promise(resolve=>setTimeout(resolve,400));
@@ -863,23 +899,34 @@
             await new Promise(resolve=>setTimeout(resolve,170));
           }
           playing = false;
+          turn=-1;
+          cue.textContent='🎶';
+          paint();
           if (!root.isConnected) return;
           listen.disabled = false;
+          listen.textContent='🔊 もういちど きく';
           keys.forEach(key=>key.disabled=false);
         });
         listen.textContent = '🔊 おとを きく';
-        function paint(){score.textContent = '★'.repeat(step)+'☆'.repeat(beats.length-step);}
+        function paint(){
+          score.replaceChildren(...beats.map((beat,i)=>{
+            const mark=element('span','ig-rhythm-beat',i < step || i===turn ? pads[beat] : '♪');
+            mark.dataset.lit=String(i===turn);
+            mark.dataset.played=String(i < step);
+            return mark;
+          }));
+        }
         row.append(...keys);
-        stage.append(score,row);
+        stage.append(cue,score,row);
         actions.append(listen);
         paint();
       }};
   }
 
   function sortQuestion(age) {
-    const sets = [['🍎','🍌','🍇'],['🐠','🐙','🐬'],['🚗','🚲','🚂']];
-    const names = ['くだもの','うみの なかま','のりもの'];
-    const groups = shuffle([0,1,2]).slice(0,age===3 ? 2 : 3);
+    const sets = [['🍎','🍌','🍇','🍓'],['🐠','🐙','🐬','🐢'],['🚗','🚲','🚂','🚌'],['🧦','👕','👗','👟'],['🌷','🌻','🌼','🌹']];
+    const names = ['くだもの','うみの なかま','のりもの','みにつける もの','おはな'];
+    const groups = shuffle([0,1,2,3,4]).slice(0,age===3 ? 2 : 3);
     const items = shuffle(groups.flatMap(group=>shuffle(sets[group]).slice(0,age-2).map(face=>({face,group}))));
     const voice = 'えを えらんで、なかまの かごに いれよう。';
     return {category:'sort', art:'shape', prompt:'どの かごに いれる？', voice, skill:'意味による仲間分け', answer:'全部の絵を仲間分け',
@@ -890,13 +937,16 @@
         items.forEach(({face,group}) => {
           const piece = button('ig-extra-key ig-sort-piece',()=>{},face);
           piece.dataset.group = group;
-          piece.textContent = face;
+          const picture=window.KirariProps?.image(face,face);
+          piece.append(picture || document.createTextNode(face));
+          piece.dataset.face=face;
           tray.append(piece);
         });
         groups.forEach(group=>{
           const bin = button('ig-extra-key ig-sort-bin',()=>{},names[group]+'の かご');
           bin.dataset.group = group;
-          bin.append(element('span','','🧺'+sets[group][0]),element('small','ig-bin-items'));
+          bin.style.setProperty('--basket-tone',['#ff8d86','#55cfd4','#f0be51','#b79eff','#9adb83'][group]);
+          bin.append(element('span','ig-bin-marker',sets[group][0]),element('small','ig-bin-items'));
           bins.append(bin);
         });
         stage.append(tray);
@@ -908,7 +958,8 @@
               miss(bin,bins.querySelector('[data-group="'+piece.dataset.group+'"]'),'おなじ なかまを さがしてね。');
               return false;
             }
-            bin.querySelector('small').textContent += piece.textContent;
+            const item=element('span','ig-sorted-item',piece.dataset.face);
+            bin.querySelector('small').append(item);
             piece.remove();
             if (--remaining === 0) finish(bin);
             else sfx('tap');

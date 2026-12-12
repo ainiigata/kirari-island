@@ -71,7 +71,8 @@
     }
     return {id:item.id, day:item.day, started:item.started, category:item.category, age:item.age,
       answers:item.answers.map(a => ({category:a.category, skill:a.skill, firstTry:a.firstTry, question:a.question, answer:a.answer})),
-      finished:item.finished, speciesId};
+      finished:item.finished, speciesId,
+      ...(item.finished !== null && !legacy && typeof item.revealed === 'boolean' ? {revealed:item.revealed} : {})};
   }
   function entryById(id) {
     if (!validId(id)) return null;
@@ -110,6 +111,7 @@
     const candidates = [...species.values()].filter(member => member.rarity === rarity);
     item.finished = Math.max(Date.now(), item.started);
     item.speciesId = candidates[Math.floor(Math.random() * candidates.length)].id;
+    item.revealed = false;
   }
   function finish(id) {
     const item = entryById(id);
@@ -121,14 +123,24 @@
   }
   function completedOutings() {
     return entries().filter(item => item.finished !== null)
-      .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id))
+      .sort((a,b) => a.finished - b.finished || a.started - b.started || a.id.localeCompare(b.id));
   }
   function rewardFor(id) {
     const item = id ? entryById(id) : completedOutings().at(-1);
     return item?.finished != null ? item : null;
   }
+  function pendingReward() {
+    return completedOutings().find(item => item.revealed === false)?.id;
+  }
+  function openReward(id) {
+    const item = rewardFor(id);
+    if (!item || item.revealed === true) return item;
+    item.revealed = true;
+    saveEntry(item);
+    return item;
+  }
   function getResidents() {
-    return completedOutings().map(item => item.speciesId);
+    return completedOutings().filter(item => item.revealed !== false).map(item => item.speciesId);
   }
   function getSummary() {
     const all = entries();
@@ -136,7 +148,9 @@
     const now = new Date();
     const monday = shiftDay(now, -((now.getDay() + 6) % 7));
     const done = all.filter(entry => entry.finished !== null);
-    return {residentCount:done.length, week:Array.from({length:7}, (_, index) => played.has(localDay(shiftDay(monday, index)))), todayCount:done.filter(entry => entry.day === localDay(now)).length, storageWarning};
+    return {residentCount:done.filter(entry => entry.revealed !== false).length,
+      pendingRewardId:done.find(entry => entry.revealed === false)?.id,
+      week:Array.from({length:7}, (_, index) => played.has(localDay(shiftDay(monday, index)))), todayCount:done.filter(entry => entry.day === localDay(now)).length, storageWarning};
   }
   function node(tag, className, text) {
     const el = document.createElement(tag);
@@ -221,7 +235,8 @@
           head.append(left,node('span','kr-log-state',subtitle));
           const body = node('div','kr-log-body');
           body.append(node('p','kr-log-meta',`${timeLabel(item.started)} スタート　·　${item.age}歳のあそび`));
-          if (item.speciesId) body.append(node('p','kr-arrival',`海に来た仲間　${species.get(item.speciesId).name}`));
+          if (item.revealed === false) body.append(node('p','kr-arrival','貝がらガチャ　開封待ち'));
+          else if (item.speciesId) body.append(node('p','kr-arrival',`海に来た仲間　${species.get(item.speciesId).name}`));
           if (!item.answers.length) body.append(node('p','kr-muted','遊びを開きました。'));
           for (const [index, response] of item.answers.entries()) {
             const row = node('div','kr-answer');
@@ -327,6 +342,10 @@
         let changed=0;
         for (const item of incoming) {
           const local=entryById(item.id);
+          if (local?.revealed === false && item.revealed !== false &&
+              local.speciesId === item.speciesId && local.finished === item.finished && compatible(local,item)) {
+            openReward(local.id); changed++; continue;
+          }
           if (local && (local.finished!==null || !compatible(local,item) || (local.answers.length===item.answers.length && item.finished===null))) continue;
           saveEntry(item); changed++;
         }
@@ -339,5 +358,5 @@
     const actions = node('div','kr-actions'); actions.append(download,restore,fileInput);
     card.append(actions,node('p','kr-small','前のバージョンのシールも、集めた枚数ぶん海の仲間になります。同じ記録を読み直しても、仲間は重複しません。'),status); panel.append(card);
   }
-  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,rewardFor,getSummary,getResidents,renderParents});
+  window.IslandRecords=Object.freeze({getSettings,setSettings,begin,answer,finish,rewardFor,pendingReward,openReward,getSummary,getResidents,renderParents});
 })();

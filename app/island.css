@@ -49,12 +49,11 @@ body[data-screen=reward] {
   background:repeating-conic-gradient(from 0deg,transparent 0 15deg,#ffe794bb 16deg 27deg,transparent 29deg 45deg);
   mask-image:radial-gradient(circle,#000 12%,#000a 36%,transparent 72%);
 }
-.reward-chest .chest-open,.reward-chest .chest-closed {
+.reward-chest .chest-open {
   position:absolute;left:50%;bottom:0;width:auto;height:67%;max-width:78%;
   transform:translateX(-50%);object-fit:contain;
   filter:drop-shadow(0 8px 5px #54361f45);transform-origin:50% 95%;
 }
-.reward-chest .chest-closed {opacity:0;}
 .reward-creature {
   position:absolute;display:grid;place-items:center;left:50%;top:1.5%;
   width:clamp(108px,16.1vw,167px);aspect-ratio:1;transform:translateX(-50%) rotate(-5deg);
@@ -92,11 +91,6 @@ body[data-screen=reward] {
   font-size:.91rem;line-height:1.6;color:#596956;
 }
 .reward-card .tip-audio {min-width:44px;min-height:44px;justify-content:center;color:#537b68;}
-@keyframes treasure-lid {
-  0%,21% {opacity:1;transform:translateX(-50%) rotate(-3deg);}
-  13% {transform:translateX(-50%) rotate(3deg) scale(1.03);}
-  33%,100% {opacity:0;transform:translateX(-50%) rotate(0);}
-}
 @keyframes treasure-open {
   0%,20% {opacity:0;transform:translateX(-50%) scale(.89);}
   34% {opacity:1;transform:translateX(-50%) scale(1.06);}
@@ -119,7 +113,6 @@ body[data-screen=reward] {
   100% {transform:translate(-50%,-50%) rotate(0) scale(1);}
 }
 @media (prefers-reduced-motion:no-preference) {
-  html:not([data-motion=off]) .reward-chest[data-state=opening] .chest-closed {animation:treasure-lid .86s ease-out both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .chest-open {animation:treasure-open .86s ease-out both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-creature {animation:treasure-prize .9s cubic-bezier(.22,.75,.3,1) both;}
   html:not([data-motion=off]) .reward-chest[data-state=opening] .reward-sparks i {animation:treasure-spark .9s ease-out both;}
@@ -184,7 +177,7 @@ html[data-motion=off] .sea-window-swimmers span {animation:none;}
 
 .reward-shell,.reward-ripples,.reward-bubbles { position:absolute; pointer-events:none; }
 .reward-shell { z-index:4; inset:8% 0 0; font-size:clamp(5rem,24vw,11rem); filter:drop-shadow(0 8px 8px #16355ca0); }
-.reward-chest .chest-closed { visibility:hidden; }
+.reward-chest:not([data-state="open"]) .reward-replay { display:none; }
 .reward-chest[data-state="open"] .reward-shell { opacity:0; }
 .reward-ripples,.reward-bubbles { z-index:3; left:50%; top:56%; }
 .reward-ripples i,.reward-bubbles i { display:block; position:absolute; border-radius:50%; opacity:0; }
@@ -222,4 +215,17 @@ html[data-motion=off] .sea-window-swimmers span {animation:none;}
   0% {opacity:0;transform:translateY(6px) scale(.4);}
   65% {opacity:1;transform:translateY(-3px) scale(1.29);}
   to {opacity:1;transform:none;}
+}
+
+.pending-catch {margin-top:1rem;border-color:#a55a32;background:#bb7241;box-shadow:0 4px 0 #914d2c;}
+.pending-catch:hover {background:#a86439;}
+
+@media (min-width:576px) and (max-width:800px) {
+  .harbor-row {flex-wrap:wrap;row-gap:0;padding-top:6px;}
+  .island-tabs {order:3;width:100%;margin:4px 0 0;padding:3px 0 5px;justify-content:center;}
+  .harbor-tools {margin-left:auto;}
+}
+@media (max-width:390px) {
+  .island-tabs {gap:3px;}
+  .head-tab {padding-inline:9px;}
 }

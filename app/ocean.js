@@ -86,6 +86,7 @@
   const symbols = {
     wave:'<path d="M2 9c4 1 5-4 9-4 3 0 5 2 5 5-2-1-4 0-4 2 1 3 5 4 10 1M2 17c4 3 6 0 9 0s5 3 10 0"/>',
     sound:'<path d="M3 9h4l5-4v14l-5-4H3zM16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/>',
+    book:'<path d="M12 6C8 3 5 3 2.5 4v15C6 18 9 18 12 21c3-3 6-3 9.5-2V4C19 3 16 3 12 6zm0 0v15M6 8l3 1m-3 3 3 1m6-4 3-1m-3 5 3-1"/>',
     back:'<path d="m14.5 5-7 7 7 7"/>',
     next:'<path d="m9 5 7 7-7 7"/>',
     play:'<path d="m7 4 13 8-13 8z" fill="currentColor" stroke="none"/>'
@@ -95,9 +96,14 @@
   }
 
   const perBay = 10;
+  const perBookPage = 12;
   const bottomStyles = new Set(['root', 'rest', 'walk']);
   let activeView = null;
   let rememberedBay = 0;
+
+  function residentSpecies(entry) {
+    return byId.get(typeof entry === 'string' ? entry : entry?.speciesId);
+  }
 
   // Give each swimmer a small territory and a different tide. Even a full bay
   // keeps open water between animals, so children can follow one with a finger.
@@ -119,9 +125,9 @@
     activeView = null;
   }
 
-  function mount(container, { residents = [], speak = () => {}, sfx = () => {}, onPlay, onClose, focusId } = {}) {
+  function mount(container, { residents = [], speak = () => {}, sfx = () => {}, onPlay, onClose, onBook, focusId } = {}) {
     unmount();
-    const members = residents.map(entry => byId.get(typeof entry === 'string' ? entry : entry?.speciesId)).filter(Boolean);
+    const members = residents.map(residentSpecies).filter(Boolean);
     const pages = Math.max(1, Math.ceil(members.length / perBay));
     const focusIndex = focusId ? members.map(item => item.id).lastIndexOf(focusId) : -1;
     let current = focusIndex >= 0 ? Math.floor(focusIndex / perBay) : Math.min(rememberedBay, pages - 1);
@@ -135,7 +141,8 @@
       '<div class="oc-water"><div class="oc-scenery" aria-hidden="true"></div>' +
       '<div class="oc-light" aria-hidden="true"></div><div class="oc-bubbles" aria-hidden="true"></div>' +
       '<div class="oc-members" role="group" aria-label="うみの なかま"></div></div>' +
-      '<div class="oc-feed-bar"><button class="oc-feed ocean-button" type="button" aria-label="えさを あげる">🦐 ごはん</button></div>' +
+      '<div class="oc-feed-bar"><button class="oc-feed ocean-button" type="button" aria-label="えさを あげる">🦐 ごはん</button>' +
+      (onBook ? '<button class="oc-book-open plain-button" type="button">' + icon('book') + 'ずかん</button>' : '') + '</div>' +
       '<div class="oc-under"><div class="oc-selected" aria-live="polite" aria-atomic="true"></div>' +
       '<div class="oc-nav"></div></div>' +
       '<div class="oc-return"><button type="button" class="plain-button oc-back">' + icon('back') + 'あそびに もどる</button></div>';
@@ -229,6 +236,7 @@
     root.querySelector('.oc-count').textContent = 'うみの なかま　' + members.length.toLocaleString('ja-JP') + ' ひき';
     root.querySelector('.oc-back').onclick = () => onClose?.();
     root.querySelector('.oc-listen').onclick = () => speak(members.length ? sounds.guide : sounds.empty);
+    if (onBook) root.querySelector('.oc-book-open').onclick = () => onBook();
 
     const bubbles = root.querySelector('.oc-bubbles');
     for (let i = 0; i < 11; i++) {
@@ -347,5 +355,99 @@
     return {destroy: () => { if (activeView === root) unmount(); }};
   }
 
-  window.KirariOcean = { catalog:Object.freeze(catalog), art, mount, unmount };
+  function mountBook(container, { residents = [], speak = () => {}, onClose, focusId } = {}) {
+    unmount();
+    const counts = new Map();
+    for (const entry of residents) {
+      const member = residentSpecies(entry);
+      if (member) counts.set(member.id, (counts.get(member.id) || 0) + 1);
+    }
+    const found = catalog.filter(member => counts.has(member.id));
+    const focus = counts.has(focusId) ? byId.get(focusId) : null;
+    let filter = 'all';
+    let page = focus ? Math.floor(focus.index / perBookPage) : 0;
+    const root = document.createElement('section');
+    root.className = 'oc-view oc-book';
+    root.setAttribute('aria-labelledby','oc-book-title');
+    root.innerHTML =
+      '<header class="oc-book-cover"><div class="oc-book-emblem" aria-hidden="true">' + icon('book') + '</div>' +
+      '<div class="oc-book-heading"><h1 id="oc-book-title">うみの ずかん</h1>' +
+      '<p class="oc-book-progress"><strong>' + found.length + ' / ' + catalog.length + '</strong> しゅるい</p>' +
+      '<progress class="oc-book-meter" aria-label="みつけた うみの なかま" value="' + found.length + '" max="' + catalog.length + '"></progress></div>' +
+      '<button class="oc-book-back plain-button" type="button">' + icon('back') + 'うみに もどる</button></header>' +
+      '<div class="oc-book-controls"><div class="oc-book-filters" role="group" aria-label="ずかんの みかた">' +
+      '<button type="button" data-book-filter="all">みんな</button>' +
+      '<button type="button" data-book-filter="found">みつけた</button></div>' +
+      '<nav class="oc-book-nav" aria-label="ずかんの ページ">' +
+      '<button type="button" class="oc-arrow oc-book-prev" aria-label="まえの ページ">' + icon('back') + '</button>' +
+      '<span class="oc-book-page" aria-live="polite"></span>' +
+      '<button type="button" class="oc-arrow oc-book-next" aria-label="つぎの ページ">' + icon('next') + '</button></nav></div>' +
+      '<ul class="oc-book-grid" aria-label="うみの なかまたち"></ul>' +
+      '<p class="oc-book-empty" hidden>🐚<br>あそんで うみの なかまに あおう！</p>';
+    root.style.setProperty('--oc-cover-image','url("' + imageUrl('ocean-reef.webp') + '")');
+    const grid = root.querySelector('.oc-book-grid');
+    const nav = root.querySelector('.oc-book-nav');
+    const back = root.querySelector('.oc-book-back');
+    const prev = nav.querySelector('.oc-book-prev');
+    const next = nav.querySelector('.oc-book-next');
+    const label = nav.querySelector('.oc-book-page');
+    const filters = [...root.querySelectorAll('[data-book-filter]')];
+    const empty = root.querySelector('.oc-book-empty');
+
+    function cardFor(member) {
+      const count = counts.get(member.id);
+      const slot = document.createElement('li');
+      const card = document.createElement(count ? 'button' : 'div');
+      card.className = 'oc-book-card';
+      card.dataset.discovered = Boolean(count);
+      if (count) {
+        const stars = '★'.repeat(member.rarity);
+        card.type = 'button';
+        card.dataset.rarity = member.rarity;
+        if (focus?.id === member.id) card.classList.add('oc-book-highlight');
+        card.setAttribute('aria-label',member.name + '、ほし ' + member.rarity + 'つ、' + count + 'ひき。なまえを きく');
+        card.innerHTML = '<span class="oc-book-picture">' + art(member.id) +
+          '<span class="oc-book-quantity">' + count + 'ひき</span></span>' +
+          '<span class="oc-book-caption"><strong>' + member.name + '</strong>' +
+          '<span class="oc-book-card-footer"><span class="fish-stars">' + stars + '</span>' + icon('sound') + '</span></span>';
+        card.onclick = () => speak(member.name);
+      } else {
+        card.setAttribute('role','img');
+        card.setAttribute('aria-label','まだ あっていない なかま');
+        card.innerHTML = '<span class="oc-book-picture oc-book-silhouette" aria-hidden="true">' + art(member.id) +
+          '</span><span class="oc-book-unknown" aria-hidden="true">？</span>';
+      }
+      slot.append(card);
+      return slot;
+    }
+    function draw() {
+      const entries = filter === 'found' ? found : catalog;
+      const pages = Math.ceil(entries.length / perBookPage);
+      filters.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.bookFilter === filter)));
+      grid.hidden = entries.length === 0;
+      empty.hidden = entries.length > 0;
+      grid.replaceChildren(...entries.slice(page * perBookPage,(page + 1) * perBookPage).map(cardFor));
+      nav.hidden = pages < 2;
+      label.textContent = (page + 1) + ' / ' + pages;
+      prev.disabled = page === 0;
+      next.disabled = page + 1 >= pages;
+    }
+    filters.forEach(button => {
+      button.onclick = () => {
+        if (filter === button.dataset.bookFilter) return;
+        filter = button.dataset.bookFilter;
+        page = 0;
+        draw();
+      };
+    });
+    prev.onclick = () => { page--; draw(); if (prev.disabled) next.focus(); };
+    next.onclick = () => { page++; draw(); if (next.disabled) prev.focus(); };
+    back.onclick = () => onClose?.();
+    draw();
+    container.append(root);
+    activeView = root;
+    return {destroy: () => { if (activeView === root) unmount(); }};
+  }
+
+  window.KirariOcean = { catalog:Object.freeze(catalog), art, mount, mountBook, unmount };
 })();

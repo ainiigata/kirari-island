@@ -4,13 +4,13 @@
 
   const titles = {
     kana: 'ひらがな', number: 'かず', shape: 'いろ・かたち', memory: 'ものおぼえ',
-    puzzle: 'えあわせパズル', search: 'さがしえ', blocks: 'ブロック'
+    puzzle: 'えあわせパズル', search: 'さがしえ', blocks: 'ブロック', maze:'めいろ', rhythm:'リズム', sort:'おかたづけ'
   };
   const worlds = {
     kana: ['✿', 'ことばの はなばたけ'], number: ['🐚', 'かずの はまべ'],
     shape: ['♜', 'つみきの おしろ'], memory: ['✦', 'たからの もり'],
     puzzle: ['🧩', 'えあわせ アトリエ'], search: ['🔍', 'しまの たんけんたい'],
-    blocks: ['🧱', 'ブロック こうぼう']
+    blocks: ['🧱', 'ブロック こうぼう'], maze:['🐢','かめの めいろ'], rhythm:['🎵','うみの おんがくかい'], sort:['🧺','なかまわけ']
   };
   const worldAsset = name => window.ISLAND_IMAGES?.[name] || 'assets/' + name;
   const words = [
@@ -765,8 +765,160 @@
     };
     return question;
   }
+  function mazeQuestion(age) {
+    const size = age === 3 ? 3 : age === 4 ? 4 : 5;
+    const links = Array.from({length:size * size}, () => []);
+    const neighbors = index => [index % size ? index - 1 : -1,
+      index % size < size - 1 ? index + 1 : -1, index - size, index + size]
+      .filter(next => next >= 0 && next < links.length);
+    const visited = new Set([0]);
+    function carve(index) {
+      for (const next of shuffle(neighbors(index))) {
+        if (visited.has(next)) continue;
+        visited.add(next);
+        links[index].push(next);
+        links[next].push(index);
+        carve(next);
+      }
+    }
+    carve(0);
+    const voice = 'となりの みちを さわって、かめを うみへ つれていこう。';
+    return {category:'maze', art:'search', prompt:'かめを うみへ！', voice, skill:'空間認識と経路探索', answer:'海に到着',
+      play({stage,finish,miss,sfx}) {
+        let current = 0;
+        const goal = links.length-1;
+        const board = element('div','ig-mini-maze');
+        board.style.setProperty('--size',size);
+        const cells = links.map((paths,index) => {
+          const cell = button('ig-maze-cell',() => {
+            if (current === index) return;
+            if (!links[current].includes(index)) {
+              miss(cell,cells[links[current][0]],'つながった みちを さわってね。');
+              return;
+            }
+            current = index;
+            paint();
+            if (index === goal) finish(cell);
+            else sfx('tap');
+          },(index === goal ? 'うみ、' : '')+(Math.floor(index/size)+1)+'だん '+(index%size+1)+'ばん');
+          const sides = {top:index-size,bottom:index+size,left:index-1,right:index+1};
+          for (const [side,next] of Object.entries(sides)) {
+            const wraps = side==='left' && index%size===0 || side==='right' && index%size===size-1;
+            if (!wraps && paths.includes(next)) cell.style['border'+side[0].toUpperCase()+side.slice(1)+'Color']='transparent';
+          }
+          return cell;
+        });
+        function paint() {
+          cells.forEach((cell,index) => {
+            cell.dataset.near = links[current].includes(index);
+            cell.textContent = index===current ? '🐢' : index===goal ? '🌊' : '';
+            cell.setAttribute('aria-current',String(index===current));
+          });
+        }
+        board.append(...cells);
+        stage.append(board);
+        paint();
+      }};
+  }
+
+  function rhythmQuestion(age) {
+    const pads = ['🐚','🐟','🐬'];
+    const beats = Array.from({length:age-1}, () => Math.floor(Math.random()*(age===3 ? 2 : 3)));
+    return {category:'rhythm', art:'number', prompt:'おとを まねしよう', voice:'きいてから、おなじ じゅんばんに ならしてね。', skill:'聴覚と順序の記憶', answer:beats.map(i=>pads[i]).join(''),
+      play({stage,actions,finish,miss,root,sfx}) {
+        let step = 0, playing = false;
+        const notes = ['shellBeat','fishBeat','dolphinBeat'];
+        const row = element('div','ig-extra-row');
+        const score = element('div','ig-extra-score');
+        score.setAttribute('aria-label','できた おとの かず');
+        const keys = pads.slice(0,age===3 ? 2 : 3).map((face,i) => {
+          const key = button('ig-extra-key',() => {
+            if (playing) return;
+            sfx(notes[i]);
+            if (beats[step] !== i) {
+              miss(key,keys[beats[step]],'もういちど きいてみよう。');
+              return;
+            }
+            step++;
+            paint();
+            if (step === beats.length) finish(key);
+          },['かいがら','さかな','いるか'][i]);
+          key.textContent = face;
+          key.disabled = true;
+          return key;
+        });
+        const listen = button('ig-primary', async () => {
+          if (playing) return;
+          playing = true;
+          listen.disabled = true;
+          keys.forEach(key=>key.disabled=true);
+          step = 0;
+          paint();
+          for (const i of beats) {
+            if (!root.isConnected) return;
+            keys[i].classList.add('ig-note-lit');
+            sfx(notes[i]);
+            await new Promise(resolve=>setTimeout(resolve,400));
+            keys[i].classList.remove('ig-note-lit');
+            await new Promise(resolve=>setTimeout(resolve,170));
+          }
+          playing = false;
+          if (!root.isConnected) return;
+          listen.disabled = false;
+          keys.forEach(key=>key.disabled=false);
+        });
+        listen.textContent = '🔊 おとを きく';
+        function paint(){score.textContent = '★'.repeat(step)+'☆'.repeat(beats.length-step);}
+        row.append(...keys);
+        stage.append(score,row);
+        actions.append(listen);
+        paint();
+      }};
+  }
+
+  function sortQuestion(age) {
+    const sets = [['🍎','🍌','🍇'],['🐠','🐙','🐬'],['🚗','🚲','🚂']];
+    const names = ['くだもの','うみの なかま','のりもの'];
+    const groups = shuffle([0,1,2]).slice(0,age===3 ? 2 : 3);
+    const items = shuffle(groups.flatMap(group=>shuffle(sets[group]).slice(0,age-2).map(face=>({face,group}))));
+    const voice = 'えを えらんで、なかまの かごに いれよう。';
+    return {category:'sort', art:'shape', prompt:'どの かごに いれる？', voice, skill:'意味による仲間分け', answer:'全部の絵を仲間分け',
+      play({stage,actions,finish,miss,bindMove,sfx}) {
+        const tray = element('div','ig-extra-row ig-sort-tray');
+        const bins = element('div','ig-extra-row');
+        let remaining = items.length;
+        items.forEach(({face,group}) => {
+          const piece = button('ig-extra-key ig-sort-piece',()=>{},face);
+          piece.dataset.group = group;
+          piece.textContent = face;
+          tray.append(piece);
+        });
+        groups.forEach(group=>{
+          const bin = button('ig-extra-key ig-sort-bin',()=>{},names[group]+'の かご');
+          bin.dataset.group = group;
+          bin.append(element('span','','🧺'+sets[group][0]),element('small','ig-bin-items'));
+          bins.append(bin);
+        });
+        stage.append(tray);
+        actions.append(bins);
+        bindMove({source:'.ig-sort-piece',target:'.ig-sort-bin',
+          select(piece){tray.querySelectorAll('.ig-sort-piece').forEach(key=>key.setAttribute('aria-pressed',String(key===piece)));},
+          drop(piece,bin){
+            if (piece.dataset.group !== bin.dataset.group) {
+              miss(bin,bins.querySelector('[data-group="'+piece.dataset.group+'"]'),'おなじ なかまを さがしてね。');
+              return false;
+            }
+            bin.querySelector('small').textContent += piece.textContent;
+            piece.remove();
+            if (--remaining === 0) finish(bin);
+            else sfx('tap');
+          }});
+      }};
+  }
+
   const factories = {kana:kanaQuestion, number:numberQuestion, shape:shapeQuestion, memory:memoryQuestion,
-    puzzle:puzzleQuestion, search:searchQuestion, blocks:blocksQuestion};
+    puzzle:puzzleQuestion, search:searchQuestion, blocks:blocksQuestion,
+    maze:mazeQuestion, rhythm:rhythmQuestion, sort:sortQuestion};
   function voiceLines() {
     const lines = new Set([...Object.values(wordsForVoice), ...Object.values(constructionVoice)]);
     searchPlaces.forEach(place => place.items.forEach(([,name]) => lines.add(searchVoice(name))));

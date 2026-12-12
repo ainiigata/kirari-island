@@ -172,3 +172,12 @@ body[data-screen=reward] {
 }
 @media(prefers-reduced-motion:reduce) {.sea-window-swimmers span {animation:none;}}
 html[data-motion=off] .sea-window-swimmers span {animation:none;}
+
+.new-play-art { display:grid; place-items:center; width:100%; height:100%; aspect-ratio:1; font-size:clamp(2.7rem,8vw,5.5rem); background:radial-gradient(circle at 28% 23%,#fff9c4 0 8%,transparent 9%),linear-gradient(145deg,#b9f9dd,#36b9da); }
+.new-play-art[data-kind="rhythm"] { background:radial-gradient(circle at 70% 25%,#fff8ba 0 9%,transparent 10%),linear-gradient(145deg,#ffd5f1,#a795ff); }
+.new-play-art[data-kind="sort"] { background:radial-gradient(circle at 72% 18%,#fff9cb 0 10%,transparent 11%),linear-gradient(145deg,#ffeab0,#ff9d92); }
+.reward-name .fish-stars { margin-right:.5em; }
+.reward-card[data-rarity="2"] .reward-creature { filter:drop-shadow(0 0 13px #73efff); }
+.reward-card[data-rarity="3"] .reward-creature { filter:drop-shadow(0 0 19px #ffe675); }
+.reward-chest:not([data-state="open"]):not([data-state="opening"]) .chest-closed { opacity:0; }
+.reward-chest:not([data-state="open"]):not([data-state="opening"])::after { content:"🐚"; position:absolute; inset:8% 0 0; font-size:clamp(5rem,24vw,11rem); filter:drop-shadow(0 8px 8px #16355ca0); pointer-events:none; }

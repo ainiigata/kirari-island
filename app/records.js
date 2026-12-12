@@ -7,9 +7,9 @@
   const appId = 'kirari-island-records';
   const categories = {
     kana: 'ひらがな', number: 'かず', shape: 'いろ・かたち', memory: 'ものおぼえ',
-    puzzle: 'パズル', search: 'さがしえ', blocks: 'ブロック', daily: 'きょうのぼうけん'
+    puzzle: 'パズル', search: 'さがしえ', blocks: 'ブロック', maze:'めいろ', rhythm:'リズム', sort:'おかたづけ', daily: 'きょうのぼうけん'
   };
-  const icons = { kana: 'あ', number: '３', shape: '◆', memory: '✿', puzzle: '◩', search: '◎', blocks: '▦', daily: '⚑' };
+  const icons = { kana: 'あ', number: '３', shape: '◆', memory: '✿', puzzle: '◩', search: '◎', blocks: '▦', maze:'🐢', rhythm:'🎵', sort:'🧺', daily: '⚑' };
   const species = new Map(window.KirariOcean.catalog.map(item => [item.id, item]));
   const defaultSettings = { age: 3, sound: true, motion: true };
   const memory = new Map();
@@ -105,18 +105,11 @@
     saveEntry(item);
   }
   function award(item) {
-    const counts = new Map(Array.from(species.keys(), id => [id, 0]));
-    let completed = 0;
-    for (const entry of entries()) {
-      if (entry.finished === null) continue;
-      counts.set(entry.speciesId, counts.get(entry.speciesId) + 1);
-      completed++;
-    }
+    const roll = Math.random();
+    const rarity = roll < .08 ? 3 : roll < .30 ? 2 : 1;
+    const candidates = [...species.values()].filter(member => member.rarity === rarity);
     item.finished = Math.max(Date.now(), item.started);
-    if (!completed) { item.speciesId = 'sea-fish'; return; }
-    const fewest = Math.min(...counts.values());
-    const candidates = Array.from(counts.keys()).filter(id => counts.get(id) === fewest);
-    item.speciesId = candidates[Math.floor(Math.random() * candidates.length)];
+    item.speciesId = candidates[Math.floor(Math.random() * candidates.length)].id;
   }
   function finish(id) {
     const item = entryById(id);

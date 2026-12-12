@@ -42,9 +42,33 @@
     ['giant-clam','しゃこがい','rest'], ['conch','ぴんくがい','rest'],
     ['blue-dragon','あおみのうみうし','float'], ['sea-bunny','ごまふびろーどうみうし','walk'],
     ['fan-worm','けやりむし','root'], ['anemone','いそぎんちゃく','root'],
-    ['sea-fan','うちわやぎ','root'], ['barrel-jelly','びぜんくらげ','pulse']
+    ['sea-fan','うちわやぎ','root'], ['barrel-jelly','びぜんくらげ','pulse'],
+    ['reef-fish-01','すずめだい','swim'],
+    ['reef-fish-02','きんぎょはなだい','swim'],
+    ['reef-fish-03','あかはらやっこ','swim'],
+    ['reef-fish-04','るりすずめだい','swim'],
+    ['reef-fish-05','あおぶだい','swim'],
+    ['reef-fish-06','れんてんやっこ','swim'],
+    ['reef-fish-07','さざなみやっこ','swim'],
+    ['reef-fish-08','たてじまきんちゃくだい','swim'],
+    ['reef-fish-09','やまぶきすずめだい','swim'],
+    ['reef-fish-10','ほしごんべ','swim'],
+    ['reef-fish-11','あかはち','swim'],
+    ['reef-fish-12','ちごべにやっこ','swim'],
+    ['reef-fish-13','しまはぎ','swim'],
+    ['reef-fish-14','にじはぎ','swim'],
+    ['reef-fish-15','ごまはぎ','swim'],
+    ['reef-fish-16','ごんずい','swim'],
+    ['reef-fish-17','しまあじ','swim'],
+    ['reef-fish-18','いしだい','swim'],
+    ['reef-fish-19','いしがきだい','swim'],
+    ['reef-fish-20','めばる','swim'],
+    ['reef-fish-21','きんめだい','swim'],
+    ['reef-fish-22','いとよりだい','swim'],
+    ['reef-fish-23','しろぎす','swim'],
+    ['reef-fish-24','とらふぐ','swim']
   ];
-  const catalog = rows.map(([id,name,motion], index) => Object.freeze({ id, name, motion, index }));
+  const catalog = rows.map(([id,name,motion], index) => Object.freeze({ id, name, motion, index, rarity: index % 8 === 0 ? 3 : index % 3 === 0 ? 2 : 1 }));
   const byId = new Map(catalog.map(item => [item.id, item]));
 
   const imageUrl = file => window.ISLAND_IMAGES?.[file] || 'assets/' + file;
@@ -55,7 +79,7 @@
 
   const sounds = {
     empty: 'あそぶと、うみの なかまが やってくるよ。',
-    guide: 'うみの なかまを さわってみてね。',
+    guide: 'うみの なかまを さわると なまえが きけるよ。えさの ボタンで ごはんを あげよう。',
     previous: 'まえの うみへ いこう。',
     next: 'つぎの うみへ いこう。'
   };
@@ -95,7 +119,7 @@
     activeView = null;
   }
 
-  function mount(container, { residents = [], speak = () => {}, onPlay, onClose, focusId } = {}) {
+  function mount(container, { residents = [], speak = () => {}, sfx = () => {}, onPlay, onClose, focusId } = {}) {
     unmount();
     const members = residents.map(entry => byId.get(typeof entry === 'string' ? entry : entry?.speciesId)).filter(Boolean);
     const pages = Math.max(1, Math.ceil(members.length / perBay));
@@ -111,6 +135,7 @@
       '<div class="oc-water"><div class="oc-scenery" aria-hidden="true"></div>' +
       '<div class="oc-light" aria-hidden="true"></div><div class="oc-bubbles" aria-hidden="true"></div>' +
       '<div class="oc-members" role="group" aria-label="うみの なかま"></div></div>' +
+      '<div class="oc-feed-bar"><button class="oc-feed ocean-button" type="button" aria-label="えさを あげる">🦐 ごはん</button></div>' +
       '<div class="oc-under"><div class="oc-selected" aria-live="polite" aria-atomic="true"></div>' +
       '<div class="oc-nav"></div></div>' +
       '<div class="oc-return"><button type="button" class="plain-button oc-back">' + icon('back') + 'あそびに もどる</button></div>';
@@ -119,6 +144,55 @@
     const swimmers = root.querySelector('.oc-members');
     const nav = root.querySelector('.oc-nav');
     const status = root.querySelector('.oc-selected');
+    const feed = root.querySelector('.oc-feed');
+    feed.disabled = members.length === 0;
+    feed.onclick = () => {
+      const targets = [...swimmers.querySelectorAll('.oc-being')];
+      const target = targets.find(el => Number(el.dataset.index) === selectedIndex)
+        || targets[Math.floor(Math.random() * targets.length)];
+      if (!target) return;
+      selectedIndex = Number(target.dataset.index);
+      targets.forEach(el => el.setAttribute('aria-pressed',String(el === target)));
+      showSelected();
+      feed.disabled = true;
+      const food = document.createElement('span');
+      food.className = 'oc-food';
+      food.setAttribute('aria-hidden','true');
+      food.textContent = '🦐';
+      water.append(food);
+      const start = performance.now();
+      const motion = document.documentElement.dataset.motion !== 'off' && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+      function swim(now) {
+        if (!root.isConnected) return;
+        if (!target.isConnected) {
+          food.remove();
+          feed.disabled = false;
+          return;
+        }
+        const progress = motion ? Math.min(1,(now-start)/700) : 1;
+        const frame = water.getBoundingClientRect();
+        const fish = target.getBoundingClientRect();
+        food.style.left = (fish.left + fish.width/2 - frame.left) + 'px';
+        food.style.top = (26 + (fish.top + fish.height/2 - frame.top - 26)*progress) + 'px';
+        if (progress < 1) {
+          requestAnimationFrame(swim);
+          return;
+        }
+        food.textContent = '💗';
+        target.classList.add('oc-fed');
+        sfx('correct');
+        const reaction = document.createElement('span');
+        reaction.textContent = '　もぐもぐ！';
+        status.append(reaction);
+        setTimeout(() => {
+          reaction.remove();
+          food.remove();
+          target.classList.remove('oc-fed');
+          feed.disabled = false;
+        },650);
+      }
+      requestAnimationFrame(swim);
+    };
     root.querySelector('.oc-count').textContent = 'うみの なかま　' + members.length.toLocaleString('ja-JP') + ' ひき';
     root.querySelector('.oc-back').onclick = () => onClose?.();
     root.querySelector('.oc-listen').onclick = () => speak(members.length ? sounds.guide : sounds.empty);
@@ -141,6 +215,7 @@
       button.type = 'button';
       button.className = 'oc-being';
       button.dataset.motionKind = member.motion;
+      button.dataset.rarity = member.rarity;
       button.dataset.index = index;
       button.setAttribute('aria-label',member.name);
       button.setAttribute('aria-pressed',String(index === selectedIndex));
@@ -156,7 +231,7 @@
       const split = ['swim','eel','glide','walk','jet','pulse'].includes(member.motion);
       button.innerHTML = '<span class="oc-facing"><span class="oc-gait">' + art(member.id) +
         (split ? '<span class="oc-moving-part" aria-hidden="true">' + art(member.id) + '</span>' : '') +
-        '</span></span><span class="oc-halo" aria-hidden="true"></span>';
+        '</span></span><span class="oc-halo" aria-hidden="true"></span><span class="oc-swim-stars fish-stars" aria-hidden="true">' + '★'.repeat(member.rarity) + '</span>';
       button.onclick = () => {
         selectedIndex = index;
         swimmers.querySelectorAll('.oc-being').forEach(el => el.setAttribute('aria-pressed',String(Number(el.dataset.index) === selectedIndex)));
@@ -174,7 +249,7 @@
         replay.type = 'button';
         replay.className = 'oc-name';
         replay.setAttribute('aria-label',member.name + 'の なまえを もういちど きく');
-        replay.innerHTML = art(member.id) + '<strong>' + member.name + '</strong>' + icon('sound');
+        replay.innerHTML = art(member.id) + '<strong>' + member.name + '</strong><span class="fish-stars" aria-label="ほし '+ member.rarity +'つ">' + '★'.repeat(member.rarity) + '</span>' + icon('sound');
         replay.onclick = () => speak(member.name);
         status.append(replay);
       } else if (members.length) {
